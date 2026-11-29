@@ -1,0 +1,26 @@
+# --- Entorno virtual de Python ---
+.venv/
+venv/
+
+# --- Archivos generados por Python ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# --- Rasters y salidas generadas (se pueden regenerar desde Earth Engine) ---
+*.tif
+*.tiff
+processing/output/
+
+# --- Configuración local y secretos ---
+.env
+*.env
+credentials.json
+*-key.json
+
+# --- Editor y sistema operativo ---
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
