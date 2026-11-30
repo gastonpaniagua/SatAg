@@ -1,0 +1,54 @@
+# 02 — Integraciones y costos
+
+## Resumen
+La v1 de SatAg tiene costo cero: Earth Engine en uso no comercial, datos Sentinel-2 abiertos y herramientas gratuitas. Ninguna integración paga se activa sin decisión explícita.
+
+| Integración | Uso en SatAg | Costo | Condición |
+|---|---|---|---|
+| Google Earth Engine | Imágenes, máscara de nubes, NDVI | Gratis | Uso no comercial |
+| Copernicus Sentinel-2 | Fuente de las imágenes (vía Earth Engine) | Gratis | Licencia abierta con atribución |
+| Google Cloud (proyecto) | Contenedor del proyecto de Earth Engine | Gratis | Sin cuenta de facturación |
+| GitHub + GitHub Actions | Repositorio y CI | Gratis | Repositorio público |
+| Hosting (Etapa 9) | Despliegue de la demo | A definir | Solo opciones gratuitas |
+
+## Google Earth Engine
+
+### Uso no comercial
+- Earth Engine es gratis para uso no comercial; el uso comercial requiere un plan pago.
+- SatAg califica como **uso individual no comercial** (proyecto de portfolio).
+- **Pasa a ser comercial** si se cobra por el servicio o por los datos generados, o si se usa para desarrollar un producto comercial. En ese caso hay que migrar a un plan pago antes de seguir: no se hace sin decisión explícita.
+- Google verifica los proyectos no comerciales y pide reverificarlos periódicamente.
+
+### Cuotas
+- Desde el 27/04/2026 los proyectos no comerciales tienen niveles con un límite mensual de cómputo en **EECU-horas** (unidad de procesamiento de Earth Engine):
+
+| Nivel | EECU-horas/mes | Requisito |
+|---|---|---|
+| Community (por defecto) | 150 | Ninguno |
+| Contributor | 1.000 | Cuenta de facturación activa (el uso no comercial no se cobra) |
+| Partner | Hasta 100.000 | Solicitud aprobada |
+
+- El límite es "blando": al superarlo, el proyecto pasa a modo restringido (sigue funcionando, más lento). Se reinicia el día 1 de cada mes.
+- **SatAg usa el nivel Community.** Un lote de ~90 ha es un cálculo chico; el consumo real se mide en la consola de Earth Engine y se anota acá cuando haya análisis por lotes (Etapa 7).
+- No se pasa a Contributor sin decisión explícita, porque requiere asociar una cuenta de facturación al proyecto.
+
+### Credenciales
+- Desarrollo: credenciales de usuario (`earthengine authenticate`), guardadas en el perfil del usuario, fuera del repositorio.
+- Docker (Etapa 7): cuenta de servicio registrada en el proyecto. Su clave JSON se monta como secreto y su ruta va en `.env.example` con un valor de ejemplo.
+
+## Copernicus Sentinel-2
+- Datos abiertos y gratuitos de la Unión Europea (programa Copernicus).
+- Atribución en informes y en la interfaz: "Contiene datos modificados de Copernicus Sentinel [año]".
+
+## Riesgos
+| Riesgo | Mitigación |
+|---|---|
+| Superar la cuota Community | Consultas agrupadas (D16), procesamiento solo del área del lote, medición del consumo en la Etapa 7. |
+| Cambios en las condiciones de Earth Engine | Revisar esta sección al cerrar cada etapa. |
+| Clave de cuenta de servicio expuesta | `.gitignore` + secreto montado + `.env.example` sin valores reales. |
+
+## Fuentes (consultadas el 2026-11-30)
+- [Earth Engine Noncommercial Tiers](https://developers.google.com/earth-engine/guides/noncommercial_tiers)
+- [Earth Engine — Noncommercial](https://earthengine.google.com/noncommercial/)
+- [Google Earth Engine pricing](https://cloud.google.com/earth-engine/pricing)
+- [Earth Engine quotas](https://developers.google.com/earth-engine/guides/usage)

@@ -1,0 +1,164 @@
+# 05 — Historias de usuario
+
+Prioridad: Alta / Media / Baja. Tamaño: S / M / L. Estado: Pendiente / En curso / Hecha.
+Los criterios de las etapas 3 en adelante se refinan al arrancar cada etapa.
+
+## Resumen
+| HU | Título | Prioridad | Tamaño | Etapa | Estado |
+|---|---|---|---|---|---|
+| HU-01 | Definir un lote como GeoJSON validado | Alta | M | 0 | En curso |
+| HU-02 | Buscar imágenes Sentinel-2 de un lote | Alta | S | 0 | En curso |
+| HU-03 | Ver el lote en color real | Media | S | 0 | En curso |
+| HU-04 | Calcular el NDVI de un lote en una fecha | Alta | M | 2 | Pendiente |
+| HU-05 | Estadísticas de NDVI del lote | Alta | S | 2 | Pendiente |
+| HU-06 | Mapa NDVI con leyenda | Alta | M | 2 | Pendiente |
+| HU-07 | Enmascarar nubes y sombras | Alta | L | 3 | Pendiente |
+| HU-08 | Porcentaje despejado del lote por imagen | Alta | S | 3 | Pendiente |
+| HU-09 | Descartar imágenes con poca superficie válida | Alta | S | 3 | Pendiente |
+| HU-10 | Detectar zonas anómalas | Alta | L | 4 | Pendiente |
+| HU-11 | Polígonos y superficie de las zonas | Alta | M | 4 | Pendiente |
+| HU-12 | Tamaño mínimo de zona | Media | S | 4 | Pendiente |
+| HU-13 | Serie temporal del NDVI | Alta | M | 5 | Pendiente |
+| HU-14 | Mapa de diferencias entre dos fechas | Media | M | 5 | Pendiente |
+| HU-15 | Registro e inicio de sesión | Alta | M | 6 | Pendiente |
+| HU-16 | Gestionar establecimientos | Alta | S | 6 | Pendiente |
+| HU-17 | Gestionar lotes con su polígono | Alta | M | 6 | Pendiente |
+| HU-18 | Pedir un análisis por rango de fechas | Alta | S | 7 | Pendiente |
+| HU-19 | Procesamiento de pedidos por el worker | Alta | L | 7 | Pendiente |
+| HU-20 | Sistema completo con Docker | Alta | M | 7 | Pendiente |
+| HU-21 | Ver los lotes en un mapa | Alta | M | 8 | Pendiente |
+| HU-22 | Dibujar un lote en el mapa | Alta | M | 8 | Pendiente |
+| HU-23 | Superponer NDVI y zonas en el mapa | Alta | M | 8 | Pendiente |
+| HU-24 | Gráfico de la serie temporal | Media | S | 8 | Pendiente |
+| HU-25 | Informe del lote | Alta | M | 9 | Pendiente |
+| HU-26 | Demo desplegada | Media | M | 9 | Pendiente |
+
+---
+
+## Etapa 0 — Bases (funcionalidad de la Etapa 1)
+
+### HU-01 — Definir un lote como GeoJSON validado
+Como asesor, quiero cargar el polígono de un lote y que se valide, para analizar exactamente esa superficie.
+- CA1: Acepta un FeatureCollection con un solo Polygon sin huecos y devuelve sus vértices.
+- CA2: Rechaza un anillo que no está cerrado, con un mensaje que lo indica.
+- CA3: Rechaza puntos fuera de Córdoba y sugiere que las coordenadas pueden estar invertidas ([longitud, latitud]).
+- CA4: Rechaza un borde que se cruza a sí mismo, indicando qué lados se cruzan.
+- CA5: Rechaza estructuras distintas: más de un Feature, una geometría que no es Polygon o un polígono con huecos.
+- CA6: Informa la superficie (ha), el perímetro (m), el centroide y la superficie interior sin 10 m de borde, calculados por Earth Engine en forma geodésica.
+
+### HU-02 — Buscar imágenes Sentinel-2 de un lote
+Como asesor, quiero ver qué imágenes hay de un lote en un período, para elegir cuáles analizar.
+- CA1: Lista las imágenes de `COPERNICUS/S2_SR_HARMONIZED` que tocan el lote en el rango, ordenadas por fecha.
+- CA2: Las fechas desde y hasta son inclusivas y en UTC. Sin fechas, el rango es de los últimos 90 días contados desde la fecha de referencia (parámetro, no el reloj dentro de la lógica).
+- CA3: Por imagen muestra la fecha y hora UTC, el satélite, el tile, la nubosidad de la escena y el ID.
+- CA4: Rechaza un "desde" posterior al "hasta".
+- CA5: Si no hay imágenes, lo informa sin error.
+- CA6: Aclara que la nubosidad informada es la de la escena, no la del lote.
+
+### HU-03 — Ver el lote en color real
+Como asesor, quiero ver una imagen en color real del lote, para reconocerlo y controlar los resultados.
+- CA1: Genera un PNG en color real (bandas B4, B3 y B2) del lote para la fecha indicada.
+- CA2: Dibuja el borde del lote sobre la imagen.
+- CA3: Incluye un margen de contexto configurable (300 m por defecto).
+- CA4: Si no hay imagen esa fecha, lo avisa y no genera ningún archivo.
+- CA5: Guarda el PNG en `processing/output/` con el nombre `{lote}_{fecha}_rgb.png`.
+- CA6: Informa el ID de la imagen usada.
+
+## Etapa 2 — NDVI
+
+### HU-04 — Calcular el NDVI de un lote en una fecha
+Como asesor, quiero el NDVI del lote en una fecha, para ver el estado de la vegetación.
+- CA1: NDVI = (B8 − B4) / (B8 + B4), con las bandas y la escala de reflectancia verificadas en el catálogo antes de usarlas.
+- CA2: Solo se consideran los píxeles dentro del lote con el buffer interior de 10 m.
+- CA3: Los valores quedan entre −1 y 1; los píxeles sin datos se excluyen y no se cuentan como cero.
+- CA4: El cálculo se hace en la proyección nativa de la imagen a 10 m (proyección verificada leyendo la imagen).
+- CA5: El resultado registra el ID de la imagen y su fecha y hora UTC.
+
+### HU-05 — Estadísticas de NDVI del lote
+Como asesor, quiero un resumen numérico del NDVI, para comparar lotes y fechas.
+- CA1: Informa la media, el desvío estándar y los percentiles 10, 50 y 90.
+- CA2: Informa los píxeles totales y los válidos.
+- CA3: Las estadísticas se calculan en funciones puras, testeadas con matrices fijas.
+- CA4: Validación: en la imagen del 9/11/2026, el NDVI medio del lote (sin cultivo visible) es menor que el de un lote vecino con cultivo.
+
+### HU-06 — Mapa NDVI con leyenda
+Como asesor, quiero un mapa del NDVI con colores, para ver dónde están las diferencias.
+- CA1: Genera un PNG del NDVI del lote con una paleta de colores y una leyenda.
+- CA2: La escala de colores es fija y documentada (no se reajusta en cada imagen), para que las fechas sean comparables.
+- CA3: Los píxeles fuera del lote o sin datos son transparentes.
+- CA4: Se guardan los límites geográficos del PNG (para `imageOverlay`, D8).
+
+## Etapa 3 — Nubes y sombras
+### HU-07 — Enmascarar nubes y sombras
+- CA1: Aplica Cloud Score+ con un umbral verificado en la documentación y justificado en el doc 00.
+- CA2: Validación visual contra el RGB en al menos tres fechas: una despejada, una nublada y una parcial.
+- CA3: Se compara con la máscara de la banda SCL y se documentan las diferencias.
+### HU-08 — Porcentaje despejado del lote por imagen
+- CA1: La búsqueda de imágenes informa el porcentaje de píxeles válidos dentro del lote.
+### HU-09 — Descartar imágenes con poca superficie válida
+- CA1: Una imagen con un porcentaje válido menor al mínimo no produce estadísticas ni mapa, y queda marcada `sin_datos`.
+- CA2: El mínimo está justificado en el doc 00.
+
+## Etapa 4 — Anomalías
+### HU-10 — Detectar zonas anómalas
+- CA1: El método y sus parámetros (por ejemplo, el desvío respecto de la mediana del lote) están justificados en el doc 00.
+- CA2: Distingue zonas de NDVI bajo y de NDVI alto.
+- CA3: El resultado muestra el aviso de que el NDVI no diagnostica la causa.
+### HU-11 — Polígonos y superficie de las zonas
+- CA1: Cada zona es un polígono, con su superficie en ha y su NDVI medio.
+### HU-12 — Tamaño mínimo de zona
+- CA1: Las zonas menores al tamaño mínimo (justificado) se descartan.
+
+## Etapa 5 — Análisis temporal
+### HU-13 — Serie temporal del NDVI
+- CA1: Muestra el NDVI medio del lote por fecha, solo con imágenes válidas.
+### HU-14 — Mapa de diferencias entre dos fechas
+- CA1: Genera un mapa de la diferencia de NDVI entre dos fechas válidas, con una escala divergente.
+
+## Etapa 6 — Backend
+### HU-15 — Registro e inicio de sesión
+- CA1: Un usuario se registra y entra con email y contraseña (hash seguro).
+### HU-16 — Gestionar establecimientos
+- CA1: Alta, listado, edición y baja de los propios establecimientos.
+- CA2: Un usuario no puede ver ni modificar los de otro (probado contra PostGIS real).
+### HU-17 — Gestionar lotes con su polígono
+- CA1: Alta de un lote con su polígono, que se valida en la base (`ST_IsValid`).
+- CA2: La superficie se calcula con `geography`.
+
+## Etapa 7 — Integración
+### HU-18 — Pedir un análisis por rango de fechas
+- CA1: Crea una `solicitud_analisis` en estado `pendiente` (doc 04).
+### HU-19 — Procesamiento de pedidos por el worker
+- CA1: Toma trabajos con `SKIP LOCKED`, con reintentos y rescate según el doc 04.
+- CA2: Guarda el resultado en una sola transacción.
+### HU-20 — Sistema completo con Docker
+- CA1: `docker compose up` levanta la base, el backend y el worker.
+- CA2: El worker usa una cuenta de servicio cuya clave no está en el repositorio.
+
+## Etapa 8 — Frontend
+### HU-21 — Ver los lotes en un mapa
+### HU-22 — Dibujar un lote en el mapa
+### HU-23 — Superponer NDVI y zonas en el mapa
+### HU-24 — Gráfico de la serie temporal
+(Criterios a definir al arrancar la etapa.)
+
+## Etapa 9 — Informes y cierre
+### HU-25 — Informe del lote
+- CA1: Incluye estadísticas, mapas, fechas, IDs de imagen, el aviso de que el NDVI no diagnostica y la atribución a Copernicus.
+### HU-26 — Demo desplegada
+- CA1: La demo queda accesible con hosting gratuito.
+
+---
+
+## Para después (fuera de la v1)
+| Idea | Por qué queda afuera |
+|---|---|
+| Otros índices (NDRE, EVI, NDWI) | El NDVI alcanza para el objetivo de la v1 |
+| Zonas de manejo y prescripción variable | Requiere validación agronómica y datos de campo |
+| Alertas automáticas | Requiere procesamiento programado y notificaciones |
+| Radar Sentinel-1 (ve a través de nubes) | Otra técnica de procesamiento completa |
+| Importar SHP o KML | El dibujo en el mapa y el GeoJSON cubren la v1 |
+| Rendimiento de cosecha y clima | Otras fuentes de datos |
+| Organizaciones y roles avanzados | Un usuario por cuenta alcanza para la v1 |
+| App móvil | La web alcanza para la v1 |
+| Uso comercial de Earth Engine | Requiere un plan pago (doc 02) |

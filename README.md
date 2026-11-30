@@ -62,4 +62,11 @@ $env:EE_PROJECT = "id-de-tu-proyecto"
 
 ## Documentación
 
-- [Decisiones técnicas](docs/01-decisiones-tecnicas.md)
+- [00 — Contexto y decisiones](docs/00-contexto-y-decisiones.md)
+- [01 — Definición del producto](docs/01-definicion-producto.md)
+- [02 — Integraciones y costos](docs/02-integraciones-y-costos.md)
+- [03 — Modelo de datos](docs/03-modelo-de-datos.md)
+- [04 — Flujo de procesamiento](docs/04-flujo-de-procesamiento.md)
+- [05 — Historias de usuario](docs/05-historias-de-usuario.md)
+- [06 — Estrategia de testing](docs/06-estrategia-de-testing.md)
+- [07 — Plan de pruebas manuales](docs/07-plan-de-pruebas.md)

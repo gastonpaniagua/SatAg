@@ -1,0 +1,48 @@
+# 00 — Contexto y decisiones
+
+## Contexto
+SatAg es un sistema de monitoreo agrícola que usa imágenes Sentinel-2 procesadas con Google Earth Engine para analizar lotes de Córdoba, Argentina, mediante NDVI. Es un proyecto de portfolio: se prioriza que sea técnicamente correcto, que use datos reales y que sus resultados estén validados.
+
+## Alcance de la v1
+- Lotes definidos por polígonos, agrupados en establecimientos.
+- NDVI por fecha, con máscara de nubes y sombras.
+- Detección de zonas anómalas dentro del lote.
+- Evolución temporal del NDVI.
+- API REST (Spring Boot + PostGIS), interfaz con mapa (React + Leaflet) e informe del lote.
+
+Lo que queda fuera está en la tabla "Para después" del doc 05.
+
+## Arquitectura
+
+    React + Leaflet  ──HTTP──▶  Spring Boot  ──SQL──▶  PostgreSQL + PostGIS
+                                                           ▲
+                                     pedidos y resultados  │
+                                                           ▼
+                                  Worker Python ──▶ Google Earth Engine
+
+## Decisiones
+
+| # | Decisión | Por qué | Alternativas descartadas |
+|---|---|---|---|
+| D1 | El procesamiento es un **worker Python** que toma pedidos de análisis de PostGIS (`FOR UPDATE SKIP LOCKED`) y escribe los resultados ahí. | La base es el contrato entre Java y Python. No suma frameworks y los análisis largos no bloquean la API. | Python como servicio HTTP (FastAPI); Java llamando a la API REST de Earth Engine. |
+| D2 | Autenticación: credenciales de usuario (`earthengine authenticate`) en desarrollo; **cuenta de servicio** cuando el worker corra en Docker. La clave se monta como secreto, con su ruta en `.env.example`. | Lo mínimo necesario en cada etapa. Ninguna credencial va al repositorio. | Cuenta de servicio desde el principio. |
+| D3 | Colección `COPERNICUS/S2_SR_HARMONIZED` (nivel 2A, armonizada). | Ya tiene la corrección atmosférica, y la armonización corrige el desplazamiento de +1000 que ESA agregó desde enero de 2022. | Nivel 1C (reflectancia en el tope de la atmósfera). |
+| D4 | Máscara de nubes y sombras con **Cloud Score+**, validada contra la banda SCL. | Es la recomendada por Google y puntúa nubes y sombras juntas. El umbral y las clases de SCL se verifican en la Etapa 3 contra la documentación y contra imágenes RGB. | Solo SCL; s2cloudless. |
+| D5 | Coordenadas: se **guardan en EPSG:4326**; las **superficies se miden geodésicas** (PostGIS `geography` / Earth Engine geodésico); los **píxeles se analizan en la proyección nativa** de la imagen. | 4326 es lo que usan GeoJSON y Leaflet. Medir y analizar en el sistema correcto evita errores de superficie y remuestreos. La proyección nativa (UTM 20 Sur esperada) se verifica leyendo la imagen. | Guardar en UTM. |
+| D6 | La máscara y el NDVI se calculan en **Earth Engine**; las estadísticas y las anomalías, en **NumPy local**. | Un lote son unos 8.400 píxeles. La lógica central queda en funciones puras que se testean sin conexión. | Todo en Earth Engine. |
+| D7 | Tests: **pytest** con fixtures (unitarios, sin Earth Engine) + marca `ee` para integración (se saltean sin `EE_PROJECT`). En Java, Testcontainers con PostGIS real. | Tests rápidos y deterministas. Lo que necesita Earth Engine se prueba aparte o en casos manuales. | Mockear Earth Engine. |
+| D8 | El mapa NDVI llega al front como **PNG coloreado + límites geográficos**, que Leaflet muestra con `imageOverlay`. | No vence, no requiere credenciales en el navegador y queda como registro del análisis. | Tiles de Earth Engine (`getMapId`), que vencen. |
+| D9 | CI con **GitHub Actions**: pytest (unitarios) ahora; Maven + Testcontainers cuando exista el backend. | La CI no tiene credenciales de Earth Engine, así que los tests `ee` corren en local o se cubren con casos manuales. | — |
+| D10 | Python 3.13 en `processing/.venv`. | Las librerías con GDAL tardan meses en salir para cada Python nuevo. | Python 3.15 del sistema. |
+| D11 | Dependencias mínimas y fijadas: `requirements.txt` (directas, versión exacta) y `requirements-dev.txt` (pytest). | Archivos legibles. Cada librería entra cuando una etapa la necesita, con confirmación. | `pip freeze` completo. |
+| D12 | Configuración por variables de entorno (`EE_PROJECT`, y más adelante las de la base), documentadas en `.env.example`. | Mismo criterio que `application.properties` en Spring. | Valores en el código. |
+| D13 | Hasta que exista el backend, los lotes son GeoJSON en `data/` (raíz). | El mismo formato sirve en Earth Engine, PostGIS y Leaflet. | — |
+| D14 | Validación local del lote (estructura, anillo cerrado, dentro de Córdoba, sin cruces) antes de llamar a Earth Engine. | Errores claros e instantáneos, sin sumar Shapely. | Shapely. |
+| D15 | Geometrías geodésicas en Earth Engine. | Es lo correcto con coordenadas en grados. | Planas. |
+| D16 | Un solo `getInfo()` por consulta, agrupando valores en `ee.Dictionary`. | Menos viajes al servidor, menos latencia y menos cuota. | — |
+| D17 | Los resultados generados van a `processing/output/` (fuera de git); las imágenes para documentar, a `docs/img/`. | Se pueden regenerar con un comando. | — |
+
+## Limitaciones conocidas
+- El buffer interior de 10 m todavía no se aplica a los cálculos (se resuelve en la Etapa 2).
+- El validador acepta solo lotes dentro de Córdoba y no detecta lados superpuestos en línea recta.
+- La nubosidad que se informa hoy es la de toda la escena, no la del lote (se resuelve en la Etapa 3).
