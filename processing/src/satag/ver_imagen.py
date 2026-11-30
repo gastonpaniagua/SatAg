@@ -9,14 +9,15 @@ El PNG se guarda en processing/output/ (ignorada por git: se puede regenerar).
 import argparse
 import sys
 import urllib.request
-from datetime import date, timedelta
+from collections.abc import Sequence
+from datetime import date
 from pathlib import Path
 
 import ee
 
 from satag.conexion import FaltaConfiguracionError, inicializar_ee
 from satag.lotes import LoteInvalidoError, a_geometria_ee, leer_anillo
-from satag.sentinel2 import imagenes_del_lote
+from satag.sentinel2 import fin_exclusivo, imagenes_del_lote
 
 # Este archivo está en processing/src/satag/: parents[2] es la carpeta processing.
 CARPETA_SALIDA = Path(__file__).resolve().parents[2] / "output"
@@ -27,37 +28,48 @@ BANDAS_RGB = ["B4", "B3", "B2"]
 # Un campo con vegetación rara vez supera el 30 % en el visible: estirar 0–3000 da buen contraste.
 VIS_RGB = {"bands": BANDAS_RGB, "min": 0, "max": 3000, "gamma": 1.2}
 COLOR_BORDE = "FFFF00"  # amarillo, se distingue bien sobre verdes y marrones
+MARGEN_POR_DEFECTO_M = 300
+LADO_POR_DEFECTO_PX = 800
 
 
-def leer_argumentos() -> argparse.Namespace:
+class SinImagenError(LookupError):
+    """No hay imagen Sentinel-2 del lote en la fecha pedida."""
+
+
+def nombre_archivo(id_lote: str, fecha: date) -> str:
+    """Nombre del PNG: {lote}_{fecha}_rgb.png (CA5)."""
+    return f"{id_lote}_{fecha.isoformat()}_rgb.png"
+
+
+def leer_argumentos(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Lee la línea de comandos. argv permite pasar argumentos desde un test (None = los reales)."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("lote", type=Path, help="Ruta al GeoJSON del lote")
-    parser.add_argument("--fecha", type=date.fromisoformat, required=True, help="Fecha de la imagen AAAA-MM-DD")
-    parser.add_argument("--margen", type=int, default=300,
-                        help="Metros de contexto alrededor del lote (por defecto: 300)")
-    parser.add_argument("--ancho", type=int, default=800, help="Ancho del PNG en píxeles (por defecto: 800)")
-    return parser.parse_args()
+    parser.add_argument("--fecha", type=date.fromisoformat, required=True, help="Fecha de la imagen AAAA-MM-DD (UTC)")
+    parser.add_argument("--margen", type=int, default=MARGEN_POR_DEFECTO_M,
+                        help=f"Metros de contexto alrededor del lote (por defecto: {MARGEN_POR_DEFECTO_M})")
+    parser.add_argument("--lado", type=int, default=LADO_POR_DEFECTO_PX,
+                        help=f"Lado mayor del PNG en píxeles (por defecto: {LADO_POR_DEFECTO_PX})")
+    return parser.parse_args(argv)
 
 
-def main() -> None:
-    args = leer_argumentos()
-    try:
-        propiedades, anillo = leer_anillo(args.lote)
-    except LoteInvalidoError as error:
-        sys.exit(f"Lote inválido: {error}")
+def generar_imagen_rgb(
+    lote: ee.Geometry,
+    fecha: date,
+    destino: Path,
+    margen_m: int = MARGEN_POR_DEFECTO_M,
+    lado_px: int = LADO_POR_DEFECTO_PX,
+) -> str:
+    """Genera el PNG en color real del lote con su borde y devuelve el ID de la imagen usada.
 
-    try:
-        inicializar_ee()
-    except FaltaConfiguracionError as error:
-        sys.exit(str(error))
-    lote = a_geometria_ee(anillo)
-
+    Si no hay imagen esa fecha, lanza SinImagenError sin crear ningún archivo (CA4).
+    """
     # Imágenes de ese día; con un solo tile y una sola órbita hay como mucho una.
     # Un único getInfo trae los IDs: si la lista está vacía no hay imagen, y si no, ya tenemos el ID.
-    coleccion = imagenes_del_lote(lote, args.fecha, args.fecha + timedelta(days=1))
+    coleccion = imagenes_del_lote(lote, fecha, fin_exclusivo(fecha))
     ids = coleccion.aggregate_array("system:index").getInfo()
     if not ids:
-        sys.exit(f"No hay imagen Sentinel-2 del lote el {args.fecha}. Probá satag.buscar_imagenes para ver fechas.")
+        raise SinImagenError(f"No hay imagen Sentinel-2 del lote el {fecha}. Probá satag.buscar_imagenes para ver fechas.")
     imagen = ee.Image(coleccion.first())
 
     # Color real de la escena + el borde del lote pintado encima.
@@ -67,18 +79,37 @@ def main() -> None:
     composicion = rgb.blend(borde.visualize(palette=[COLOR_BORDE]))
 
     # Recorte: rectángulo que envuelve al lote más un margen, para ver el contexto (caminos, vecinos).
-    region = lote.buffer(args.margen, maxError=1).bounds(maxError=1)
+    region = lote.buffer(margen_m, maxError=1).bounds(maxError=1)
 
-    # getThumbURL le pide a Earth Engine que renderice el PNG en sus servidores y devuelve una URL temporal.
-    url = composicion.getThumbURL({"region": region, "dimensions": args.ancho, "format": "png"})
+    # getThumbURL: Earth Engine renderiza el PNG en sus servidores y devuelve una URL temporal.
+    # Con un solo número en "dimensions", ese número es el lado MAYOR; el otro se calcula proporcional.
+    url = composicion.getThumbURL({"region": region, "dimensions": lado_px, "format": "png"})
 
-    CARPETA_SALIDA.mkdir(exist_ok=True)
-    id_lote = propiedades.get("id", args.lote.stem)
-    destino = CARPETA_SALIDA / f"{id_lote}_{args.fecha}_rgb.png"
+    # Se descarga completo en memoria y recién después se escribe: si falla la descarga, no queda un archivo a medias.
     with urllib.request.urlopen(url, timeout=60) as respuesta:
-        destino.write_bytes(respuesta.read())
+        contenido = respuesta.read()
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_bytes(contenido)
+    return ids[0]
 
-    print(f"Imagen: {ids[0]}")
+
+def main() -> None:
+    args = leer_argumentos()
+    try:
+        propiedades, anillo = leer_anillo(args.lote)
+        inicializar_ee()
+    except LoteInvalidoError as error:
+        sys.exit(f"Lote inválido: {error}")
+    except FaltaConfiguracionError as error:
+        sys.exit(str(error))
+
+    destino = CARPETA_SALIDA / nombre_archivo(propiedades.get("id", args.lote.stem), args.fecha)
+    try:
+        id_imagen = generar_imagen_rgb(a_geometria_ee(anillo), args.fecha, destino, args.margen, args.lado)
+    except SinImagenError as error:
+        sys.exit(str(error))
+
+    print(f"Imagen: {id_imagen}")
     print(f"Guardada en: {destino}")
 
 
