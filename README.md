@@ -8,7 +8,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 
 ## Estado actual
 
-✅ **Etapa 1 cerrada:** conexión con Earth Engine, definición de un lote real e imagen Sentinel-2 en color real.
+✅ **Etapa 0 cerrada:** paquete Python con tests (pytest), CI en GitHub Actions y documentación en `docs/`. Lotes, búsqueda de imágenes e imagen RGB con cobertura de tests y casos manuales.
 
 | Funcionalidad | Estado |
 |---|---|

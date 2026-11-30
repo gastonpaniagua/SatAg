@@ -6,9 +6,9 @@ Los criterios de las etapas 3 en adelante se refinan al arrancar cada etapa.
 ## Resumen
 | HU | Título | Prioridad | Tamaño | Etapa | Estado |
 |---|---|---|---|---|---|
-| HU-01 | Definir un lote como GeoJSON validado | Alta | M | 0 | En curso |
-| HU-02 | Buscar imágenes Sentinel-2 de un lote | Alta | S | 0 | En curso |
-| HU-03 | Ver el lote en color real | Media | S | 0 | En curso |
+| HU-01 | Definir un lote como GeoJSON validado | Alta | M | 0 | Hecha |
+| HU-02 | Buscar imágenes Sentinel-2 de un lote | Alta | S | 0 | Hecha |
+| HU-03 | Ver el lote en color real | Media | S | 0 | Hecha |
 | HU-04 | Calcular el NDVI de un lote en una fecha | Alta | M | 2 | Pendiente |
 | HU-05 | Estadísticas de NDVI del lote | Alta | S | 2 | Pendiente |
 | HU-06 | Mapa NDVI con leyenda | Alta | M | 2 | Pendiente |
@@ -46,6 +46,11 @@ Como asesor, quiero cargar el polígono de un lote y que se valide, para analiza
 - CA5: Rechaza estructuras distintas: más de un Feature, una geometría que no es Polygon o un polígono con huecos.
 - CA6: Informa la superficie (ha), el perímetro (m), el centroide y la superficie interior sin 10 m de borde, calculados por Earth Engine en forma geodésica.
 
+**Cobertura (cerrada 2026-11-30):**
+- CA1 a CA5: tests unitarios en `tests/test_lotes.py` (corren en la CI).
+- CA6: test de integración `tests/test_lotes_ee.py` (solo local, con Earth Engine) y caso manual CP-HU01-01.
+- Validador: no detecta lados superpuestos en línea recta (limitación documentada en el doc 00).
+
 ### HU-02 — Buscar imágenes Sentinel-2 de un lote
 Como asesor, quiero ver qué imágenes hay de un lote en un período, para elegir cuáles analizar.
 - CA1: Lista las imágenes de `COPERNICUS/S2_SR_HARMONIZED` que tocan el lote en el rango, ordenadas por fecha.
@@ -55,6 +60,10 @@ Como asesor, quiero ver qué imágenes hay de un lote en un período, para elegi
 - CA5: Si no hay imágenes, lo informa sin error.
 - CA6: Aclara que la nubosidad informada es la de la escena, no la del lote.
 
+**Cobertura (cerrada 2026-11-30):**
+- CA2 a CA6: tests unitarios en `tests/test_buscar_imagenes.py`, con una respuesta real de Earth Engine guardada como fixture (corren en la CI).
+- CA1, CA2 (fecha final inclusiva) y CA5 contra Earth Engine: `tests/test_buscar_imagenes_ee.py` (solo local) y casos manuales CP-HU02-01 y CP-HU02-02.
+
 ### HU-03 — Ver el lote en color real
 Como asesor, quiero ver una imagen en color real del lote, para reconocerlo y controlar los resultados.
 - CA1: Genera un PNG en color real (bandas B4, B3 y B2) del lote para la fecha indicada.
@@ -63,6 +72,12 @@ Como asesor, quiero ver una imagen en color real del lote, para reconocerlo y co
 - CA4: Si no hay imagen esa fecha, lo avisa y no genera ningún archivo.
 - CA5: Guarda el PNG en `processing/output/` con el nombre `{lote}_{fecha}_rgb.png`.
 - CA6: Informa el ID de la imagen usada.
+
+**Cobertura (cerrada 2026-11-30):**
+- CA1 (bandas), CA3 y CA5: tests unitarios en `tests/test_ver_imagen.py` (corren en la CI).
+- CA1 (PNG real), CA4 y CA6: `tests/test_ver_imagen_ee.py` (solo local).
+- **CA2 (borde dibujado): solo caso manual CP-HU03-01.** Ningún test automático revisa el contenido de la imagen (la mutación del borde no fue detectada).
+- Los colores naturales de la imagen se validan solo en CP-HU03-01.
 
 ## Etapa 2 — NDVI
 
