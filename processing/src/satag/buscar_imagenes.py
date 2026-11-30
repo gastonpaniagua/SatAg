@@ -3,75 +3,113 @@
 Uso (desde la carpeta processing, con el venv activado y EE_PROJECT cargada):
     python -m satag.buscar_imagenes ../data/lote-arroyo-cabral-01.geojson
     python -m satag.buscar_imagenes ../data/lote-arroyo-cabral-01.geojson --desde 2026-01-01 --hasta 2026-03-31
+
+La lógica (rango de fechas, filas y reporte) son funciones puras, testeables sin Earth Engine.
+Solo main() lee el reloj y habla con el servidor.
 """
 
 import argparse
 import sys
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-import ee
-
 from satag.conexion import FaltaConfiguracionError, inicializar_ee
 from satag.lotes import LoteInvalidoError, a_geometria_ee, leer_anillo
-from satag.sentinel2 import COLECCION_S2, imagenes_del_lote
+from satag.sentinel2 import COLECCION_S2, listar_imagenes
+
+DIAS_POR_DEFECTO = 90
+NOTA_NUBOSIDAD = "Ojo: 'Nubes tile %' es la nubosidad de toda la escena (~110 x 110 km), no la del lote."
+
+
+class RangoInvalidoError(ValueError):
+    """El rango de fechas pedido no es válido."""
+
+
+@dataclass(frozen=True)
+class FilaImagen:
+    """Una imagen del listado, con la fecha ya convertida a datetime en UTC."""
+
+    adquirida_utc: datetime
+    satelite: str
+    tile: str
+    nubes_escena_pct: float
+    id: str
+
+
+def resolver_rango(desde: date | None, hasta: date | None, hoy: date) -> tuple[date, date]:
+    """Completa el rango con los valores por defecto y lo valida.
+
+    'hoy' se recibe como parámetro (no se lee el reloj acá) para que los tests sean deterministas.
+    Sin hasta: hoy. Sin desde: DIAS_POR_DEFECTO días antes de hasta. Ambas fechas son inclusive.
+    """
+    hasta = hasta or hoy
+    desde = desde or hasta - timedelta(days=DIAS_POR_DEFECTO)
+    if desde > hasta:
+        raise RangoInvalidoError(f"--desde ({desde}) no puede ser posterior a --hasta ({hasta}).")
+    return desde, hasta
+
+
+def armar_filas(datos: dict[str, list]) -> list[FilaImagen]:
+    """Convierte las listas paralelas de Earth Engine en una fila por imagen.
+
+    system:time_start viene en milisegundos desde 1970 en UTC (como System.currentTimeMillis en Java).
+    """
+    return [
+        FilaImagen(
+            adquirida_utc=datetime.fromtimestamp(fecha_ms / 1000, tz=timezone.utc),
+            satelite=satelite,
+            tile=tile,
+            nubes_escena_pct=float(nubes),
+            id=id_imagen,
+        )
+        for id_imagen, fecha_ms, nubes, tile, satelite in zip(
+            datos["id"], datos["fecha_ms"], datos["nubes_pct"], datos["tile"], datos["satelite"], strict=True
+        )
+    ]
+
+
+def formatear_reporte(nombre_lote: str, desde: date, hasta: date, filas: list[FilaImagen]) -> str:
+    """Arma el texto que se muestra en la consola."""
+    lineas = [
+        f"Lote: {nombre_lote}",
+        f"Colección: {COLECCION_S2}  |  {desde} a {hasta} (UTC)  |  {len(filas)} imágenes",
+    ]
+    if filas:
+        lineas += ["", f"{'Fecha (UTC)':<17} {'Satélite':<12} {'Tile':<6} {'Nubes tile %':>12}  ID"]
+        lineas += [
+            f"{f.adquirida_utc:%Y-%m-%d %H:%M} {f.satelite:<12} {f.tile:<6} {f.nubes_escena_pct:>12.1f}  {f.id}"
+            for f in filas
+        ]
+        lineas += ["", NOTA_NUBOSIDAD]
+    return "\n".join(lineas)
 
 
 def leer_argumentos() -> argparse.Namespace:
-    hoy = date.today()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("lote", type=Path, help="Ruta al GeoJSON del lote")
-    parser.add_argument("--desde", type=date.fromisoformat, default=hoy - timedelta(days=90),
-                        help="Fecha inicial AAAA-MM-DD (por defecto: hace 90 días)")
-    parser.add_argument("--hasta", type=date.fromisoformat, default=hoy,
-                        help="Fecha final AAAA-MM-DD, inclusive (por defecto: hoy)")
+    parser.add_argument("--desde", type=date.fromisoformat,
+                        help=f"Fecha inicial AAAA-MM-DD, UTC (por defecto: {DIAS_POR_DEFECTO} días antes de --hasta)")
+    parser.add_argument("--hasta", type=date.fromisoformat,
+                        help="Fecha final AAAA-MM-DD, UTC, inclusive (por defecto: hoy en UTC)")
     return parser.parse_args()
 
 
 def main() -> None:
     args = leer_argumentos()
-    if args.desde > args.hasta:
-        sys.exit("--desde no puede ser posterior a --hasta.")
-
+    # Único lugar que lee el reloj. Se usa la fecha UTC porque las fechas de Sentinel-2 están en UTC.
+    hoy_utc = datetime.now(timezone.utc).date()
     try:
+        desde, hasta = resolver_rango(args.desde, args.hasta, hoy_utc)
         propiedades, anillo = leer_anillo(args.lote)
+        inicializar_ee()
     except LoteInvalidoError as error:
         sys.exit(f"Lote inválido: {error}")
-
-    try:
-        inicializar_ee()
-    except FaltaConfiguracionError as error:
+    except (RangoInvalidoError, FaltaConfiguracionError) as error:
         sys.exit(str(error))
-    lote = a_geometria_ee(anillo)
-    # filterDate excluye la fecha final, por eso se suma un día: así --hasta es inclusive.
-    coleccion = imagenes_del_lote(lote, args.desde, args.hasta + timedelta(days=1))
 
-    # aggregate_array junta una propiedad de todas las imágenes en una lista (del lado del servidor).
-    # Se piden todas juntas en un único getInfo().
-    datos = ee.Dictionary({
-        "id": coleccion.aggregate_array("system:index"),
-        "fecha_ms": coleccion.aggregate_array("system:time_start"),
-        "nubes_pct": coleccion.aggregate_array("CLOUDY_PIXEL_PERCENTAGE"),
-        "tile": coleccion.aggregate_array("MGRS_TILE"),
-        "satelite": coleccion.aggregate_array("SPACECRAFT_NAME"),
-    }).getInfo()
-
-    cantidad = len(datos["id"])
-    print(f"Lote: {propiedades.get('nombre', args.lote.name)}")
-    print(f"Colección: {COLECCION_S2}  |  {args.desde} a {args.hasta}  |  {cantidad} imágenes")
-    if cantidad == 0:
-        return
-
-    print()
-    print(f"{'Fecha (UTC)':<17} {'Satélite':<12} {'Tile':<6} {'Nubes tile %':>12}  ID")
-    for fecha_ms, satelite, tile, nubes, id_imagen in zip(
-        datos["fecha_ms"], datos["satelite"], datos["tile"], datos["nubes_pct"], datos["id"]
-    ):
-        fecha = datetime.fromtimestamp(fecha_ms / 1000, tz=timezone.utc)
-        print(f"{fecha:%Y-%m-%d %H:%M} {satelite:<12} {tile:<6} {nubes:>12.1f}  {id_imagen}")
-
-    print()
-    print("Ojo: 'Nubes tile %' es la nubosidad de toda la escena (~110 x 110 km), no la del lote.")
+    filas = armar_filas(listar_imagenes(a_geometria_ee(anillo), desde, hasta))
+    print(formatear_reporte(propiedades.get("nombre", args.lote.name), desde, hasta, filas))
 
 
 if __name__ == "__main__":
