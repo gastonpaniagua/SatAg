@@ -1,5 +1,7 @@
 # SatAg
 
+[![CI](https://github.com/gastonpaniagua/SatAg/actions/workflows/ci.yml/badge.svg)](https://github.com/gastonpaniagua/SatAg/actions/workflows/ci.yml)
+
 Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, procesadas con **Google Earth Engine**. Está orientado a analizar lotes agrícolas de Córdoba, Argentina, mediante índices de vegetación (NDVI).
 
 > El NDVI permite identificar diferencias en la vegetación, pero no diagnostica por sí solo enfermedades, plagas ni deficiencias nutricionales.
@@ -29,10 +31,12 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 
 ```
 SatAg/
-├── processing/   # Procesamiento satelital (Python + Earth Engine)
-│   └── src/      # Scripts y módulos
-├── data/         # Geometrías de lotes (GeoJSON)
-└── docs/         # Documentación y decisiones técnicas
+├── .github/workflows/  # CI (GitHub Actions)
+├── processing/         # Procesamiento satelital (Python + Earth Engine)
+│   ├── src/satag/      # Paquete satag: módulos y scripts
+│   └── tests/          # Tests (pytest) y fixtures
+├── data/               # Geometrías de lotes (GeoJSON)
+└── docs/               # Documentación y decisiones técnicas
 ```
 
 ## Cómo ejecutarlo
@@ -43,17 +47,30 @@ Requisitos: Python 3.13 y una cuenta de Google Earth Engine con un proyecto de G
 cd processing
 py -V:3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
+pip install -e . --no-deps
 earthengine authenticate
 $env:EE_PROJECT = "id-de-tu-proyecto"
 ```
 
-| Script | Qué hace |
+Las variables de entorno están documentadas en [.env.example](.env.example).
+
+Desde `processing`, con el entorno activado:
+
+| Comando | Qué hace |
 |---|---|
-| `python src/test_connection.py` | Verifica la conexión con Earth Engine |
-| `python src/inspeccionar_lote.py ../data/lote-arroyo-cabral-01.geojson` | Valida el lote y muestra superficie, perímetro y centroide |
-| `python src/buscar_imagenes.py ../data/lote-arroyo-cabral-01.geojson` | Lista las imágenes Sentinel-2 de los últimos 90 días (`--desde` / `--hasta` para cambiar el rango) |
-| `python src/ver_imagen.py ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09` | Genera la imagen en color real del lote en `processing/output/` |
+| `python -m satag.probar_conexion` | Verifica la conexión con Earth Engine |
+| `python -m satag.inspeccionar_lote ../data/lote-arroyo-cabral-01.geojson` | Valida el lote y muestra superficie, perímetro y centroide |
+| `python -m satag.buscar_imagenes ../data/lote-arroyo-cabral-01.geojson` | Lista las imágenes Sentinel-2 de los últimos 90 días (`--desde` / `--hasta` para cambiar el rango) |
+| `python -m satag.ver_imagen ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09` | Genera la imagen en color real del lote en `processing/output/` |
+
+## Tests
+
+| Comando | Qué corre |
+|---|---|
+| `python -m pytest` | Todos los tests; los de Earth Engine en vivo (`ee`) se saltean si no hay `EE_PROJECT` |
+| `python -m pytest -m "not ee"` | Solo los tests sin Earth Engine (lo que corre la CI) |
+| `python -m pytest -m ee` | Solo los tests contra Earth Engine en vivo |
 
 ## Tecnologías
 
