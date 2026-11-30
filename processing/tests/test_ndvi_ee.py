@@ -29,6 +29,8 @@ def test_ca2_solo_cuenta_el_interior_del_lote(resultado):
     validos = np.count_nonzero(~np.isnan(resultado.valores))
     # Interior de 83,73 ha = 8373 píxeles de 100 m²; se cuenta por el centro del píxel, por eso ± 1 %.
     assert validos == pytest.approx(8373, rel=0.01)
+    # Sin nubes en esta imagen: todos los píxeles del interior tienen dato.
+    assert resultado.dentro.sum() == validos
     # Las esquinas de la ventana caen fuera del lote.
     esquinas = resultado.valores[[0, 0, -1, -1], [0, -1, 0, -1]]
     assert np.isnan(esquinas).all()
@@ -80,3 +82,14 @@ def test_sin_imagen_esa_fecha_lanza_error(earth_engine):
     _, anillo = leer_anillo(CARPETA_DATA / "lote-arroyo-cabral-01.geojson")
     with pytest.raises(SinImagenError):
         ndvi_del_lote(a_geometria_ee(anillo), date(2026, 11, 10))
+
+
+def test_hu05_estadisticas_del_lote_real(resultado):
+    # HU-05 CA1 y CA2 con datos reales. Valores observados el 2026-11-30 (sin nubes sobre el lote).
+    from satag.estadisticas import calcular_estadisticas
+
+    e = calcular_estadisticas(resultado.valores, resultado.dentro)
+
+    assert e.pixeles_total == e.pixeles_validos == 8361
+    assert e.p50 == pytest.approx(0.179, abs=0.002)
+    assert e.p10 < e.p50 < e.p90

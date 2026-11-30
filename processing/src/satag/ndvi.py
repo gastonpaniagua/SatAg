@@ -37,9 +37,14 @@ class Ventana:
 
 @dataclass(frozen=True)
 class NdviLote:
-    """NDVI de un lote en una fecha: un valor por píxel (NaN = fuera del lote o sin datos)."""
+    """NDVI de un lote en una fecha: un valor por píxel (NaN = fuera del lote o sin datos).
+
+    'dentro' marca los píxeles del interior del lote, tengan dato o no: así se distingue
+    "fuera del lote" de "dentro pero sin dato" (por ejemplo, tapado por una nube).
+    """
 
     valores: np.ndarray
+    dentro: np.ndarray
     ventana: Ventana
     id_imagen: str
     adquirida_utc: datetime
@@ -72,18 +77,18 @@ def aplicar_validez(ndvi: np.ndarray, valido: np.ndarray) -> np.ndarray:
 
 
 def ndvi_y_validez(imagen: ee.Image, interior: ee.Geometry) -> ee.Image:
-    """Imagen de dos bandas: 'ndvi' (0 donde no hay dato) y 'valido' (1 = píxel utilizable).
+    """Imagen de tres bandas: 'ndvi' (0 donde no hay dato), 'dentro' y 'valido' (1 = sí).
 
-    Un píxel es válido si su centro cae dentro del interior del lote (paint rasteriza así)
-    y si el NDVI se pudo calcular (no está enmascarado: por ejemplo, por nubes en la Etapa 3).
+    'dentro': el centro del píxel cae en el interior del lote (paint rasteriza así).
+    'valido': está dentro y el NDVI se pudo calcular (no está enmascarado: por ejemplo, por nubes en la Etapa 3).
     Se usa una banda explícita de validez en vez de un valor "mágico" (como -9999) que podría
     confundirse con un dato.
     """
     # NDVI = (B8 - B4) / (B8 + B4). normalizedDifference enmascara los píxeles donde no se puede calcular.
     ndvi = imagen.normalizedDifference([BANDA_NIR, BANDA_ROJO]).rename("ndvi")
-    dentro = ee.Image(0).byte().paint(ee.FeatureCollection([ee.Feature(interior)]), 1)
+    dentro = ee.Image(0).byte().paint(ee.FeatureCollection([ee.Feature(interior)]), 1).rename("dentro")
     valido = dentro.And(ndvi.mask()).rename("valido").toByte()
-    return ndvi.unmask(0).addBands(valido)
+    return ndvi.unmask(0).addBands(dentro).addBands(valido)
 
 
 def bajar_pixeles(expresion: ee.Image, ventana: Ventana) -> np.ndarray:
@@ -125,6 +130,7 @@ def ndvi_del_lote(lote: ee.Geometry, fecha: date, buffer_interior_m: float = BUF
     pixeles = bajar_pixeles(ndvi_y_validez(imagen, interior), ventana)
     return NdviLote(
         valores=aplicar_validez(pixeles["ndvi"], pixeles["valido"]),
+        dentro=pixeles["dentro"].astype(bool),
         ventana=ventana,
         id_imagen=id_imagen,
         adquirida_utc=datetime.fromtimestamp(datos["fecha_ms"][0] / 1000, tz=timezone.utc),
