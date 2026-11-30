@@ -5,9 +5,12 @@ así un archivo mal formado se detecta antes de mandar nada al servidor.
 """
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 import ee
+
+M2_POR_HA = 10_000
 
 # Rectángulo aproximado que contiene a la provincia de Córdoba, en grados (EPSG:4326).
 # Sirve para detectar coordenadas invertidas ([lat, lon] en vez de [lon, lat]) o un lote fuera de zona.
@@ -61,16 +64,16 @@ def _validar_anillo(anillo: list[Coordenada]) -> None:
 
 
 def _buscar_autointerseccion(anillo: list[Coordenada]) -> tuple[int, int] | None:
-    """Compara cada lado con los demás (no vecinos) para ver si se cruzan.
+    """Compara cada lado con los demás (no contiguos) para ver si se cruzan.
 
     Con unas decenas de vértices, el O(n²) es instantáneo y evita sumar una dependencia.
+    Los lados que comparten un vértice (incluidos el primero y el último) nunca cuentan
+    como cruce, porque _se_cruzan exige que cada segmento deje al otro estrictamente a ambos lados.
     """
     lados = list(zip(anillo, anillo[1:]))
     n = len(lados)
     for i in range(n):
         for j in range(i + 2, n):
-            if i == 0 and j == n - 1:
-                continue  # el primer y el último lado comparten el vértice de cierre
             if _se_cruzan(*lados[i], *lados[j]):
                 return i, j
     return None
@@ -94,3 +97,37 @@ def a_geometria_ee(anillo: list[Coordenada]) -> ee.Geometry:
     coordenadas en grados (a escala de un lote la diferencia es mínima).
     """
     return ee.Geometry.Polygon([anillo], proj="EPSG:4326", geodesic=True)
+
+
+@dataclass(frozen=True)
+class MedidasLote:
+    """Medidas de un lote calculadas por Earth Engine (geodésicas)."""
+
+    superficie_ha: float
+    perimetro_m: float
+    centroide_lat: float
+    centroide_lon: float
+    superficie_interior_ha: float
+
+
+def medir_lote(lote: ee.Geometry, buffer_interior_m: float) -> MedidasLote:
+    """Calcula superficie, perímetro, centroide y superficie interior (sin el borde).
+
+    Arma un solo ee.Dictionary y lo pide con un único getInfo(): un viaje al servidor (D16).
+    El buffer negativo descarta la franja del borde, donde los píxeles mezclan cultivo
+    con camino o alambrado.
+    """
+    datos = ee.Dictionary({
+        "area_m2": lote.area(maxError=1),
+        "perimetro_m": lote.perimeter(maxError=1),
+        "centroide": lote.centroid(maxError=1).coordinates(),
+        "area_interior_m2": lote.buffer(-buffer_interior_m, maxError=1).area(maxError=1),
+    }).getInfo()
+    lon, lat = datos["centroide"]
+    return MedidasLote(
+        superficie_ha=datos["area_m2"] / M2_POR_HA,
+        perimetro_m=datos["perimetro_m"],
+        centroide_lat=lat,
+        centroide_lon=lon,
+        superficie_interior_ha=datos["area_interior_m2"] / M2_POR_HA,
+    )

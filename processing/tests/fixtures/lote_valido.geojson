@@ -1,0 +1,24 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "fixture-cuadrado",
+        "nombre": "Lote de prueba (cuadrado de ~190 x 220 m)"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-63.400, -32.520],
+            [-63.398, -32.520],
+            [-63.398, -32.518],
+            [-63.400, -32.518],
+            [-63.400, -32.520]
+          ]
+        ]
+      }
+    }
+  ]
+}
