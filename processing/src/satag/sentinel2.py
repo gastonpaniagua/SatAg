@@ -1,5 +1,6 @@
 """Acceso a la colección Sentinel-2 en Earth Engine."""
 
+from dataclasses import dataclass
 from datetime import date, timedelta
 
 import ee
@@ -7,7 +8,16 @@ import ee
 # Nivel 2A (reflectancia de superficie: ya corregida por la atmósfera) y "harmonized":
 # Google corrige el desplazamiento de +1000 que ESA agregó a los valores desde enero de 2022,
 # así las imágenes viejas y nuevas son comparables en el análisis temporal.
+# Verificado el 2026-11-30: en el lote, COPERNICUS/S2_SR menos esta colección da exactamente 1000
+# en todos los píxeles, o sea que el desplazamiento ya está restado (no hay que restarlo de nuevo).
 COLECCION_S2 = "COPERNICUS/S2_SR_HARMONIZED"
+
+# Bandas para el NDVI (catálogo de Earth Engine): B4 = rojo (665 nm) y B8 = infrarrojo cercano (833-835 nm),
+# las dos de 10 m. B8A también es NIR, pero de 20 m: se descarta para no perder resolución.
+BANDA_ROJO = "B4"
+BANDA_NIR = "B8"
+# Los valores son reflectancia x 10.000 (UINT16): 1320 = 13,2 % de la luz reflejada.
+ESCALA_REFLECTANCIA = 0.0001
 
 # Propiedades de cada imagen que se listan, con el nombre que usamos en Python.
 PROPIEDADES_LISTADO = {
@@ -17,6 +27,33 @@ PROPIEDADES_LISTADO = {
     "tile": "MGRS_TILE",
     "satelite": "SPACECRAFT_NAME",
 }
+
+
+@dataclass(frozen=True)
+class Grilla:
+    """Grilla de píxeles de una banda: proyección y transformación afín.
+
+    transform = [escala_x, 0, x_origen, 0, -escala_y, y_origen], en metros para una proyección UTM.
+    Es como una regla que dice dónde cae cada píxel en el terreno.
+    """
+
+    crs: str
+    transform: tuple[float, ...]
+
+    @property
+    def resolucion_m(self) -> float:
+        return self.transform[0]
+
+
+def imagen_por_id(id_imagen: str) -> ee.Image:
+    """Imagen de la colección a partir de su system:index (el ID que informa la búsqueda)."""
+    return ee.Image(f"{COLECCION_S2}/{id_imagen}")
+
+
+def grilla_de_banda(imagen: ee.Image, banda: str) -> Grilla:
+    """Lee de Earth Engine la proyección nativa y la transformación de una banda."""
+    info = imagen.select(banda).getInfo()["bands"][0]
+    return Grilla(crs=info["crs"], transform=tuple(info["crs_transform"]))
 
 
 def fin_exclusivo(hasta_inclusive: date) -> date:
