@@ -2,16 +2,21 @@
 
 Uso (desde la carpeta processing, con el venv activado):
     $env:EE_PROJECT = "id-de-tu-proyecto"
-    python src/test_connection.py
+    python -m satag.probar_conexion
 """
+
+import sys
 
 import ee
 
-from conexion import inicializar_ee
+from satag.conexion import FaltaConfiguracionError, inicializar_ee
 
 
 def main() -> None:
-    project = inicializar_ee()
+    try:
+        project = inicializar_ee()
+    except FaltaConfiguracionError as error:
+        sys.exit(str(error))
 
     # ee.Number(1).add(1) NO se calcula acá: arma una operación que vive en el servidor.
     # .getInfo() la envía a Google, la ejecuta allá y trae el resultado a Python.

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "satag"
+version = "0.1.0"
+description = "Procesamiento satelital de lotes agrícolas con Sentinel-2 y Google Earth Engine"
+requires-python = ">=3.13"
+# Dependencias "abstractas" (qué necesita el paquete). Las versiones exactas
+# para instalar el entorno están fijadas en requirements.txt (D11).
+dependencies = ["earthengine-api"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "ee: necesita Google Earth Engine en vivo (EE_PROJECT y credenciales); la CI los excluye",
+]

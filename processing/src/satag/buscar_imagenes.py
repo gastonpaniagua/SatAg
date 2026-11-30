@@ -1,8 +1,8 @@
 """Lista las imágenes Sentinel-2 disponibles para un lote en un rango de fechas.
 
 Uso (desde la carpeta processing, con el venv activado y EE_PROJECT cargada):
-    python src/buscar_imagenes.py ../data/lote-arroyo-cabral-01.geojson
-    python src/buscar_imagenes.py ../data/lote-arroyo-cabral-01.geojson --desde 2026-01-01 --hasta 2026-03-31
+    python -m satag.buscar_imagenes ../data/lote-arroyo-cabral-01.geojson
+    python -m satag.buscar_imagenes ../data/lote-arroyo-cabral-01.geojson --desde 2026-01-01 --hasta 2026-03-31
 """
 
 import argparse
@@ -12,9 +12,9 @@ from pathlib import Path
 
 import ee
 
-from conexion import inicializar_ee
-from lotes import LoteInvalidoError, a_geometria_ee, leer_anillo
-from sentinel2 import COLECCION_S2, imagenes_del_lote
+from satag.conexion import FaltaConfiguracionError, inicializar_ee
+from satag.lotes import LoteInvalidoError, a_geometria_ee, leer_anillo
+from satag.sentinel2 import COLECCION_S2, imagenes_del_lote
 
 
 def leer_argumentos() -> argparse.Namespace:
@@ -38,7 +38,10 @@ def main() -> None:
     except LoteInvalidoError as error:
         sys.exit(f"Lote inválido: {error}")
 
-    inicializar_ee()
+    try:
+        inicializar_ee()
+    except FaltaConfiguracionError as error:
+        sys.exit(str(error))
     lote = a_geometria_ee(anillo)
     # filterDate excluye la fecha final, por eso se suma un día: así --hasta es inclusive.
     coleccion = imagenes_del_lote(lote, args.desde, args.hasta + timedelta(days=1))

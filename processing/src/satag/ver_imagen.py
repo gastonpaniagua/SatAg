@@ -1,7 +1,7 @@
 """Genera una imagen en color real (RGB) de un lote para una fecha y la guarda como PNG.
 
 Uso (desde la carpeta processing, con el venv activado y EE_PROJECT cargada):
-    python src/ver_imagen.py ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09
+    python -m satag.ver_imagen ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09
 
 El PNG se guarda en processing/output/ (ignorada por git: se puede regenerar).
 """
@@ -14,11 +14,12 @@ from pathlib import Path
 
 import ee
 
-from conexion import inicializar_ee
-from lotes import LoteInvalidoError, a_geometria_ee, leer_anillo
-from sentinel2 import imagenes_del_lote
+from satag.conexion import FaltaConfiguracionError, inicializar_ee
+from satag.lotes import LoteInvalidoError, a_geometria_ee, leer_anillo
+from satag.sentinel2 import imagenes_del_lote
 
-CARPETA_SALIDA = Path(__file__).resolve().parent.parent / "output"
+# Este archivo está en processing/src/satag/: parents[2] es la carpeta processing.
+CARPETA_SALIDA = Path(__file__).resolve().parents[2] / "output"
 
 # Bandas de Sentinel-2 para color real: B4 = rojo, B3 = verde, B2 = azul (resolución 10 m).
 BANDAS_RGB = ["B4", "B3", "B2"]
@@ -45,13 +46,18 @@ def main() -> None:
     except LoteInvalidoError as error:
         sys.exit(f"Lote inválido: {error}")
 
-    inicializar_ee()
+    try:
+        inicializar_ee()
+    except FaltaConfiguracionError as error:
+        sys.exit(str(error))
     lote = a_geometria_ee(anillo)
 
     # Imágenes de ese día; con un solo tile y una sola órbita hay como mucho una.
+    # Un único getInfo trae los IDs: si la lista está vacía no hay imagen, y si no, ya tenemos el ID.
     coleccion = imagenes_del_lote(lote, args.fecha, args.fecha + timedelta(days=1))
-    if coleccion.size().getInfo() == 0:
-        sys.exit(f"No hay imagen Sentinel-2 del lote el {args.fecha}. Probá buscar_imagenes.py para ver fechas.")
+    ids = coleccion.aggregate_array("system:index").getInfo()
+    if not ids:
+        sys.exit(f"No hay imagen Sentinel-2 del lote el {args.fecha}. Probá satag.buscar_imagenes para ver fechas.")
     imagen = ee.Image(coleccion.first())
 
     # Color real de la escena + el borde del lote pintado encima.
@@ -72,7 +78,7 @@ def main() -> None:
     with urllib.request.urlopen(url, timeout=60) as respuesta:
         destino.write_bytes(respuesta.read())
 
-    print(f"Imagen: {imagen.get('system:index').getInfo()}")
+    print(f"Imagen: {ids[0]}")
     print(f"Guardada en: {destino}")
 
 

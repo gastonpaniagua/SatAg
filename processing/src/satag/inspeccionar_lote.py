@@ -1,7 +1,7 @@
 """Valida un lote GeoJSON y muestra sus medidas calculadas por Earth Engine.
 
 Uso (desde la carpeta processing, con el venv activado y EE_PROJECT cargada):
-    python src/inspeccionar_lote.py ../data/lote-arroyo-cabral-01.geojson
+    python -m satag.inspeccionar_lote ../data/lote-arroyo-cabral-01.geojson
 """
 
 import sys
@@ -9,8 +9,8 @@ from pathlib import Path
 
 import ee
 
-from conexion import inicializar_ee
-from lotes import LoteInvalidoError, a_geometria_ee, leer_anillo
+from satag.conexion import FaltaConfiguracionError, inicializar_ee
+from satag.lotes import LoteInvalidoError, a_geometria_ee, leer_anillo
 
 # Distancia para descartar el borde del lote: los píxeles de 10 m que tocan el límite
 # mezclan cultivo con camino o alambrado (píxeles "mixtos").
@@ -19,7 +19,7 @@ BUFFER_INTERIOR_M = 10
 
 def main() -> None:
     if len(sys.argv) != 2:
-        sys.exit("Uso: python src/inspeccionar_lote.py <ruta-al-geojson>")
+        sys.exit("Uso: python -m satag.inspeccionar_lote <ruta-al-geojson>")
     ruta = Path(sys.argv[1])
 
     # 1) Validación local: no necesita conexión.
@@ -31,7 +31,10 @@ def main() -> None:
 
     # 2) Medidas en el servidor. Se arma un solo diccionario y se pide con un único
     #    getInfo(), así hay un solo viaje de ida y vuelta a Earth Engine.
-    inicializar_ee()
+    try:
+        inicializar_ee()
+    except FaltaConfiguracionError as error:
+        sys.exit(str(error))
     lote = a_geometria_ee(anillo)
     interior = lote.buffer(-BUFFER_INTERIOR_M, maxError=1)
     medidas = ee.Dictionary({
