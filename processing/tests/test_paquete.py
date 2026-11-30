@@ -8,6 +8,7 @@ MODULOS = [
     "satag.conexion",
     "satag.lotes",
     "satag.sentinel2",
+    "satag.ndvi",
     "satag.inspeccionar_lote",
     "satag.buscar_imagenes",
     "satag.ver_imagen",

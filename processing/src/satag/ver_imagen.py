@@ -17,7 +17,7 @@ import ee
 
 from satag.conexion import FaltaConfiguracionError, inicializar_ee
 from satag.lotes import LoteInvalidoError, a_geometria_ee, leer_anillo
-from satag.sentinel2 import fin_exclusivo, imagenes_del_lote
+from satag.sentinel2 import SinImagenError, fin_exclusivo, imagenes_del_lote
 
 # Este archivo está en processing/src/satag/: parents[2] es la carpeta processing.
 CARPETA_SALIDA = Path(__file__).resolve().parents[2] / "output"
@@ -30,10 +30,6 @@ VIS_RGB = {"bands": BANDAS_RGB, "min": 0, "max": 3000, "gamma": 1.2}
 COLOR_BORDE = "FFFF00"  # amarillo, se distingue bien sobre verdes y marrones
 MARGEN_POR_DEFECTO_M = 300
 LADO_POR_DEFECTO_PX = 800
-
-
-class SinImagenError(LookupError):
-    """No hay imagen Sentinel-2 del lote en la fecha pedida."""
 
 
 def nombre_archivo(id_lote: str, fecha: date) -> str:

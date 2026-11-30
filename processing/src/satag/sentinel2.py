@@ -29,6 +29,10 @@ PROPIEDADES_LISTADO = {
 }
 
 
+class SinImagenError(LookupError):
+    """No hay imagen Sentinel-2 del lote en la fecha pedida."""
+
+
 @dataclass(frozen=True)
 class Grilla:
     """Grilla de píxeles de una banda: proyección y transformación afín.
