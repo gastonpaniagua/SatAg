@@ -10,6 +10,7 @@ MODULOS = [
     "satag.sentinel2",
     "satag.ndvi",
     "satag.estadisticas",
+    "satag.mapa",
     "satag.inspeccionar_lote",
     "satag.buscar_imagenes",
     "satag.ver_imagen",

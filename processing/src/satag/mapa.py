@@ -1,0 +1,117 @@
+"""Mapa NDVI del lote (HU-06): PNG con leyenda para personas y PNG + límites para Leaflet (D8).
+
+Escala de colores FIJA de 0 a 1 con la paleta secuencial "Greens" (un solo tono, de claro a oscuro):
+el NDVI es una magnitud, y una escala fija hace comparables las fechas (no se reajusta en cada imagen).
+Se evitan paletas arcoíris o rojo-verde, que las personas daltónicas no distinguen.
+"""
+
+import json
+import math
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import ee
+import matplotlib
+import numpy as np
+from matplotlib.figure import Figure
+from matplotlib.image import imsave
+
+from satag.ndvi import Ventana
+
+NDVI_MIN, NDVI_MAX = 0.0, 1.0  # valores fuera del rango se pintan con el color del extremo
+PALETA = "Greens"
+ATRIBUCION = "Contiene datos modificados de Copernicus Sentinel 2026"
+METROS_POR_GRADO_LAT = 110_574  # aproximación válida para distancias de pocos metros
+METROS_POR_GRADO_LON_ECUADOR = 111_320
+
+
+@dataclass(frozen=True)
+class LimitesGeo:
+    """Caja en latitud/longitud (EPSG:4326) para imageOverlay de Leaflet.
+
+    La grilla de la imagen está en UTM, que no coincide exactamente con latitud/longitud:
+    desvio_max_m dice cuánto se aparta como máximo una esquina real de la caja.
+    """
+
+    sur: float
+    oeste: float
+    norte: float
+    este: float
+    desvio_max_m: float
+
+
+def colorear(valores: np.ndarray) -> np.ndarray:
+    """Convierte el NDVI en una imagen RGBA (uint8). NaN = transparente (fuera del lote o sin dato)."""
+    paleta = matplotlib.colormaps[PALETA]
+    # Fuera de 0-1 no hace falta recortar: la paleta ya pinta los extremos con su primer y último color.
+    normalizado = (valores - NDVI_MIN) / (NDVI_MAX - NDVI_MIN)
+    rgba = paleta(np.nan_to_num(normalizado, nan=0.0), bytes=True)
+    rgba[np.isnan(valores), 3] = 0
+    return rgba
+
+
+def guardar_overlay(valores: np.ndarray, ruta: Path) -> None:
+    """PNG de 1 píxel por píxel Sentinel-2, sin leyenda: es lo que Leaflet estira sobre el mapa."""
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    imsave(ruta, colorear(valores))
+
+
+def guardar_mapa_con_leyenda(valores: np.ndarray, ruta: Path, titulo: str, subtitulo: str) -> None:
+    """PNG para leer: el mapa con su barra de colores (leyenda), título y atribución.
+
+    Usa Figure directamente (sin pyplot): no abre ventanas y funciona en la CI, sin pantalla.
+    """
+    paleta = matplotlib.colormaps[PALETA].with_extremes(bad=(0, 0, 0, 0))  # NaN transparente
+
+    figura = Figure(figsize=(7, 6), dpi=120, facecolor="white")
+    ejes = figura.add_subplot()
+    imagen = ejes.imshow(valores, cmap=paleta, vmin=NDVI_MIN, vmax=NDVI_MAX, interpolation="nearest")
+    ejes.set_axis_off()
+    ejes.set_title(f"{titulo}\n{subtitulo}", fontsize=10, color="#222222")
+    barra = figura.colorbar(imagen, ax=ejes, fraction=0.04, pad=0.03)
+    barra.set_label("NDVI", color="#444444")
+    barra.ax.tick_params(colors="#444444", labelsize=8)
+    figura.text(0.01, 0.01, f"{ATRIBUCION} · píxel de 10 m", fontsize=7, color="#666666")
+
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    figura.savefig(ruta, bbox_inches="tight")
+
+
+def envolvente_y_desvio(esquinas: list[tuple[float, float]]) -> LimitesGeo:
+    """Caja lat/lon que envuelve las 4 esquinas (lon, lat) y el desvío máximo en metros.
+
+    El desvío es, para cada esquina real, la distancia a la esquina más cercana de la caja.
+    No depende del orden en que vengan las esquinas.
+    """
+    lons = [lon for lon, _ in esquinas]
+    lats = [lat for _, lat in esquinas]
+    oeste, este, sur, norte = min(lons), max(lons), min(lats), max(lats)
+    m_por_grado_lon = METROS_POR_GRADO_LON_ECUADOR * math.cos(math.radians((sur + norte) / 2))
+    esquinas_caja = [(oeste, norte), (este, norte), (este, sur), (oeste, sur)]
+
+    def distancia_m(a: tuple[float, float], b: tuple[float, float]) -> float:
+        return math.hypot((a[0] - b[0]) * m_por_grado_lon, (a[1] - b[1]) * METROS_POR_GRADO_LAT)
+
+    desvio = max(min(distancia_m(e, c) for c in esquinas_caja) for e in esquinas)
+    return LimitesGeo(sur=sur, oeste=oeste, norte=norte, este=este, desvio_max_m=desvio)
+
+
+def limites_geograficos(ventana: Ventana) -> LimitesGeo:
+    """Transforma las esquinas de la ventana (UTM) a latitud/longitud con Earth Engine."""
+    escala_x, _, x0, _, escala_y, y0 = ventana.transform
+    x1, y1 = x0 + ventana.ancho * escala_x, y0 + ventana.alto * escala_y
+    esquinas_utm = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]
+    rectangulo = ee.Geometry.Polygon([esquinas_utm], proj=ee.Projection(ventana.crs), geodesic=False)
+    coords = rectangulo.transform("EPSG:4326", 0.001).coordinates().getInfo()[0][:4]
+    return envolvente_y_desvio([(lon, lat) for lon, lat in coords])
+
+
+def guardar_limites(limites: LimitesGeo, ruta: Path) -> None:
+    """JSON con los límites en el formato de Leaflet: [[sur, oeste], [norte, este]]."""
+    contenido = {
+        "leaflet_bounds": [[limites.sur, limites.oeste], [limites.norte, limites.este]],
+        "crs": "EPSG:4326",
+        **asdict(limites),
+    }
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps(contenido, indent=2), encoding="utf-8")

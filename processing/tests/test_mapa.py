@@ -1,0 +1,121 @@
+"""Tests unitarios del mapa NDVI (HU-06: CA1 a CA4). Sin Earth Engine: usan matrices fijas y tmp_path."""
+
+import json
+import struct
+
+import matplotlib
+import numpy as np
+import pytest
+from matplotlib.image import imread
+
+from satag.mapa import (
+    NDVI_MAX,
+    NDVI_MIN,
+    PALETA,
+    LimitesGeo,
+    colorear,
+    envolvente_y_desvio,
+    guardar_limites,
+    guardar_mapa_con_leyenda,
+    guardar_overlay,
+)
+
+NAN = np.nan
+FIRMA_PNG = b"\x89PNG\r\n\x1a\n"
+
+
+def luminancia(rgba: np.ndarray) -> float:
+    """Luminancia relativa aproximada (más alta = más claro)."""
+    r, g, b = (rgba[:3] / 255.0)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+# --- CA2: escala fija y paleta secuencial -----------------------------------------------
+
+def test_ca2_escala_fija_de_0_a_1_con_paleta_greens():
+    assert (NDVI_MIN, NDVI_MAX, PALETA) == (0.0, 1.0, "Greens")
+
+
+def test_ca2_el_mismo_valor_da_el_mismo_color_sin_importar_el_resto_de_la_imagen():
+    # Escala fija: 0,5 se pinta igual en un lote pobre que en uno muy verde (no hay auto-estiramiento).
+    pobre = colorear(np.array([[0.5, 0.1]], dtype=np.float32))
+    verde = colorear(np.array([[0.5, 0.9]], dtype=np.float32))
+    assert (pobre[0, 0] == verde[0, 0]).all()
+
+
+def test_ca2_mas_ndvi_es_mas_oscuro_paleta_secuencial():
+    colores = colorear(np.array([[0.0, 0.25, 0.5, 0.75, 1.0]], dtype=np.float32))[0]
+    luminancias = [luminancia(c) for c in colores]
+    assert luminancias == sorted(luminancias, reverse=True)
+
+
+def test_ca2_valores_fuera_de_escala_toman_el_color_del_extremo():
+    colores = colorear(np.array([[-0.3, 0.0, 1.0, 1.4]], dtype=np.float32))[0]
+    assert (colores[0] == colores[1]).all()
+    assert (colores[2] == colores[3]).all()
+
+
+# --- CA3: fuera del lote o sin dato = transparente --------------------------------------
+
+def test_ca3_nan_transparente_y_dato_opaco():
+    colores = colorear(np.array([[NAN, 0.0, 0.4]], dtype=np.float32))[0]
+    assert colores[0, 3] == 0
+    assert colores[1, 3] == 255 and colores[2, 3] == 255
+    # Un NDVI de 0 válido se pinta (no es "sin dato").
+    assert (colores[1, :3] == np.array(matplotlib.colormaps["Greens"](0.0, bytes=True)[:3])).all()
+
+
+def test_ca3_overlay_png_un_pixel_por_pixel_con_transparencia(tmp_path):
+    valores = np.array([[NAN, 0.2, 0.8], [0.5, NAN, 0.1]], dtype=np.float32)
+    ruta = tmp_path / "overlay.png"
+
+    guardar_overlay(valores, ruta)
+
+    leido = imread(ruta)  # valores 0..1, forma (alto, ancho, 4)
+    assert leido.shape == (2, 3, 4)
+    assert leido[0, 0, 3] == 0 and leido[1, 1, 3] == 0
+    assert leido[0, 1, 3] == 1
+
+
+# --- CA1: PNG con paleta y leyenda -------------------------------------------------------
+
+def test_ca1_mapa_con_leyenda_es_un_png(tmp_path):
+    valores = np.array([[NAN, 0.2], [0.6, 0.9]], dtype=np.float32)
+    ruta = tmp_path / "sub" / "mapa.png"
+
+    guardar_mapa_con_leyenda(valores, ruta, "Lote X", "9/11/2026")
+
+    contenido = ruta.read_bytes()
+    assert contenido.startswith(FIRMA_PNG)
+    ancho, alto = struct.unpack(">II", contenido[16:24])
+    assert ancho > 300 and alto > 300  # figura completa, no 2 x 2 píxeles
+
+
+# --- CA4: límites geográficos para imageOverlay -----------------------------------------
+
+def test_ca4_rectangulo_perfecto_no_tiene_desvio_y_el_orden_no_importa():
+    esquinas = [(-63.40, -32.52), (-63.39, -32.52), (-63.39, -32.53), (-63.40, -32.53)]
+    desordenadas = [esquinas[2], esquinas[0], esquinas[3], esquinas[1]]
+
+    for e in (esquinas, desordenadas):
+        limites = envolvente_y_desvio(e)
+        assert (limites.sur, limites.oeste, limites.norte, limites.este) == (-32.53, -63.40, -32.52, -63.39)
+        assert limites.desvio_max_m == pytest.approx(0, abs=1e-6)
+
+
+def test_ca4_una_esquina_corrida_0_0001_grados_de_longitud_son_unos_9_metros():
+    # A -32,5° de latitud, 0,0001° de longitud son 111320 × cos(32,5°) × 0,0001 ≈ 9,39 m.
+    esquinas = [(-63.40, -32.52), (-63.39, -32.52), (-63.39, -32.53), (-63.3999, -32.53)]
+    assert envolvente_y_desvio(esquinas).desvio_max_m == pytest.approx(9.39, abs=0.01)
+
+
+def test_ca4_limites_en_formato_leaflet(tmp_path):
+    limites = LimitesGeo(sur=-32.53, oeste=-63.41, norte=-32.52, este=-63.39, desvio_max_m=4.2)
+    ruta = tmp_path / "limites.json"
+
+    guardar_limites(limites, ruta)
+
+    datos = json.loads(ruta.read_text(encoding="utf-8"))
+    assert datos["leaflet_bounds"] == [[-32.53, -63.41], [-32.52, -63.39]]  # [[sur, oeste], [norte, este]]
+    assert datos["crs"] == "EPSG:4326"
+    assert datos["desvio_max_m"] == 4.2
