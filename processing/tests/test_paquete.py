@@ -11,6 +11,7 @@ MODULOS = [
     "satag.ndvi",
     "satag.estadisticas",
     "satag.mapa",
+    "satag.analizar_ndvi",
     "satag.inspeccionar_lote",
     "satag.buscar_imagenes",
     "satag.ver_imagen",
