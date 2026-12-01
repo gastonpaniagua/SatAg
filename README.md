@@ -8,7 +8,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 
 ## Estado actual
 
-✅ **Etapa 0 cerrada:** paquete Python con tests (pytest), CI en GitHub Actions y documentación en `docs/`. Lotes, búsqueda de imágenes e imagen RGB con cobertura de tests y casos manuales.
+✅ **Etapa 2 cerrada:** NDVI del lote en la grilla nativa de 10 m, estadísticas (media, desvío y percentiles) y mapa con escala fija, más overlay y límites para Leaflet. Validado con un lote vecino con cultivo.
 
 | Funcionalidad | Estado |
 |---|---|
@@ -16,7 +16,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 | Definición de lotes (GeoJSON con validación) | Hecha (sin backend: archivos en `data/`) |
 | Búsqueda de imágenes Sentinel-2 de un lote | Hecha |
 | Imagen en color real (RGB) del lote | Hecha (PNG estático) |
-| Cálculo de NDVI | Pendiente |
+| Cálculo de NDVI | Hecha (sin máscara de nubes: Etapa 3) |
 | Filtrado de nubes y sombras | Pendiente (hoy solo se ve la nubosidad de toda la escena) |
 | Detección de anomalías | Pendiente |
 | Análisis temporal | Pendiente |
@@ -63,6 +63,7 @@ Desde `processing`, con el entorno activado:
 | `python -m satag.inspeccionar_lote ../data/lote-arroyo-cabral-01.geojson` | Valida el lote y muestra superficie, perímetro y centroide |
 | `python -m satag.buscar_imagenes ../data/lote-arroyo-cabral-01.geojson` | Lista las imágenes Sentinel-2 de los últimos 90 días (`--desde` / `--hasta` para cambiar el rango) |
 | `python -m satag.ver_imagen ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09` | Genera la imagen en color real del lote en `processing/output/` |
+| `python -m satag.analizar_ndvi ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09` | Calcula el NDVI del lote: estadísticas en consola, mapa con leyenda, overlay y límites para Leaflet en `processing/output/` |
 
 ## Tests
 
@@ -74,7 +75,7 @@ Desde `processing`, con el entorno activado:
 
 ## Tecnologías
 
-- **Procesamiento:** Python 3.13, Earth Engine Python API
+- **Procesamiento:** Python 3.13, Earth Engine Python API, NumPy, Matplotlib
 - **Previstas:** Java + Spring Boot, PostgreSQL + PostGIS, React + Leaflet, Docker
 
 ## Documentación

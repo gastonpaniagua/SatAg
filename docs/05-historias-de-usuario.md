@@ -9,9 +9,9 @@ Los criterios de las etapas 3 en adelante se refinan al arrancar cada etapa.
 | HU-01 | Definir un lote como GeoJSON validado | Alta | M | 0 | Hecha |
 | HU-02 | Buscar imágenes Sentinel-2 de un lote | Alta | S | 0 | Hecha |
 | HU-03 | Ver el lote en color real | Media | S | 0 | Hecha |
-| HU-04 | Calcular el NDVI de un lote en una fecha | Alta | M | 2 | Pendiente |
-| HU-05 | Estadísticas de NDVI del lote | Alta | S | 2 | Pendiente |
-| HU-06 | Mapa NDVI con leyenda | Alta | M | 2 | Pendiente |
+| HU-04 | Calcular el NDVI de un lote en una fecha | Alta | M | 2 | Hecha |
+| HU-05 | Estadísticas de NDVI del lote | Alta | S | 2 | Hecha |
+| HU-06 | Mapa NDVI con leyenda | Alta | M | 2 | Hecha |
 | HU-07 | Enmascarar nubes y sombras | Alta | L | 3 | Pendiente |
 | HU-08 | Porcentaje despejado del lote por imagen | Alta | S | 3 | Pendiente |
 | HU-09 | Descartar imágenes con poca superficie válida | Alta | S | 3 | Pendiente |
@@ -89,6 +89,13 @@ Como asesor, quiero el NDVI del lote en una fecha, para ver el estado de la vege
 - CA4: El cálculo se hace en la proyección nativa de la imagen a 10 m (proyección verificada leyendo la imagen).
 - CA5: El resultado registra el ID de la imagen y su fecha y hora UTC.
 
+**Cobertura (cerrada 2026-12-01):**
+- CA1: bandas, escala y desplazamiento en `tests/test_sentinel2.py` (CI) y `tests/test_sentinel2_ee.py` (solo local); evidencia del desplazamiento en D18.
+- CA2: interior con buffer de 10 m en `tests/test_ndvi_ee.py` (solo local) y caso manual CP-HU04-01.
+- CA3: NaN para "sin dato" en `tests/test_ndvi.py` (CI); rango entre −1 y 1 y píxeles enmascarados en `tests/test_ndvi_ee.py` (solo local).
+- CA4: ventana alineada a la grilla nativa en `tests/test_ndvi.py` (CI) y `tests/test_ndvi_ee.py` (solo local).
+- CA5: ID y hora UTC en `tests/test_ndvi_ee.py` (solo local) y CP-HU04-01.
+
 ### HU-05 — Estadísticas de NDVI del lote
 Como asesor, quiero un resumen numérico del NDVI, para comparar lotes y fechas.
 - CA1: Informa la media, el desvío estándar y los percentiles 10, 50 y 90.
@@ -96,12 +103,24 @@ Como asesor, quiero un resumen numérico del NDVI, para comparar lotes y fechas.
 - CA3: Las estadísticas se calculan en funciones puras, testeadas con matrices fijas.
 - CA4: Validación: en la imagen del 9/11/2026, el NDVI medio del lote (sin cultivo visible) es menor que el de un lote vecino con cultivo.
 
+**Cobertura (cerrada 2026-12-01):**
+- CA1 a CA3: tests unitarios en `tests/test_estadisticas.py` (CI), con los valores calculados a mano.
+- CA4: `tests/test_estadisticas_ee.py` (solo local) con el lote vecino norte, y caso manual CP-HU05-01. Resultado real del 9/11/2026: media 0,183 (lote) contra 0,793 (vecino).
+- Pendiente para la Etapa 3: el análisis corta si no hay píxeles válidos (función testeada), pero la llamada desde `analizar_ndvi` recién se puede probar con una imagen nublada real (HU-09).
+
 ### HU-06 — Mapa NDVI con leyenda
 Como asesor, quiero un mapa del NDVI con colores, para ver dónde están las diferencias.
 - CA1: Genera un PNG del NDVI del lote con una paleta de colores y una leyenda.
 - CA2: La escala de colores es fija y documentada (no se reajusta en cada imagen), para que las fechas sean comparables.
 - CA3: Los píxeles fuera del lote o sin datos son transparentes.
 - CA4: Se guardan los límites geográficos del PNG (para `imageOverlay`, D8).
+
+**Cobertura (cerrada 2026-12-01):**
+- CA1: PNG con leyenda en `tests/test_mapa.py` (CI) y caso manual CP-HU06-01.
+- CA2: escala fija y paleta secuencial en `tests/test_mapa.py` (CI) y CP-HU06-02. Decisión en D19.
+- CA3: transparencia fuera del lote y sin dato en `tests/test_mapa.py` (CI) y CP-HU06-01 y 03.
+- CA4: formato de Leaflet y desvío en `tests/test_mapa.py` (CI); límites reales y desvío menor a 5 m en `tests/test_mapa_ee.py` (solo local); CP-HU06-03.
+- **Solo manual (CP-HU06-01):** que los píxeles se vean nítidos, sin suavizar (la mutación del suavizado no fue detectada por tests automáticos).
 
 ## Etapa 3 — Nubes y sombras
 ### HU-07 — Enmascarar nubes y sombras
