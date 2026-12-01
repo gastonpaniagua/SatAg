@@ -1,0 +1,42 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "arroyo-cabral-vecino-norte",
+        "nombre": "Vecino norte (pivote oeste) - muestra de control",
+        "localidad": "Arroyo Cabral",
+        "provincia": "Córdoba",
+        "referencia": "Interior del círculo de riego oeste, al norte de arroyo-cabral-01, junto a la RPS 358",
+        "uso": "Control de HU-05 CA4: lote con cultivo para comparar NDVI",
+        "fuente": "Dibujado a mano en geojson.io sobre imagen satelital",
+        "fecha_relevamiento": "2026-11-30"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-63.4055047, -32.5146307],
+            [-63.406455, -32.5154789],
+            [-63.4070737, -32.5181927],
+            [-63.4065862, -32.5194999],
+            [-63.4051535, -32.5210279],
+            [-63.4031225, -32.5216732],
+            [-63.4005949, -32.5216464],
+            [-63.3982072, -32.5200493],
+            [-63.3973612, -32.5186403],
+            [-63.397272, -32.5174596],
+            [-63.3976407, -32.5155951],
+            [-63.3989132, -32.5143951],
+            [-63.4008882, -32.5139513],
+            [-63.4022549, -32.5138028],
+            [-63.4039595, -32.5139217],
+            [-63.4048736, -32.5141587],
+            [-63.4055047, -32.5146307]
+          ]
+        ]
+      }
+    }
+  ]
+}
