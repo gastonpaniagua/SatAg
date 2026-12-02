@@ -78,13 +78,23 @@ def imagenes_del_lote(lote: ee.Geometry, desde: date, hasta_exclusiva: date) -> 
     )
 
 
-def listar_imagenes(lote: ee.Geometry, desde: date, hasta: date) -> dict[str, list]:
+def listar_imagenes(
+    lote: ee.Geometry, desde: date, hasta: date, interior: ee.Geometry | None = None
+) -> dict[str, list]:
     """Propiedades de las imágenes del lote entre desde y hasta (ambas inclusive, UTC).
 
     Devuelve un diccionario de listas paralelas (una por propiedad), pedido con un único getInfo():
     aggregate_array junta una propiedad de todas las imágenes del lado del servidor.
+    Con 'interior', suma 'despejado_pct': el % de ese interior despejado según Cloud Score+ (HU-08).
     """
+    # Import local: nubes no depende de sentinel2, pero así queda explícito que es opcional.
+    from satag.nubes import con_porcentaje_despejado
+
     coleccion = imagenes_del_lote(lote, desde, fin_exclusivo(hasta))
+    propiedades = dict(PROPIEDADES_LISTADO)
+    if interior is not None:
+        coleccion = con_porcentaje_despejado(coleccion, interior)
+        propiedades["despejado_pct"] = "despejado_pct"
     return ee.Dictionary({
-        nombre: coleccion.aggregate_array(propiedad) for nombre, propiedad in PROPIEDADES_LISTADO.items()
+        nombre: coleccion.aggregate_array(propiedad) for nombre, propiedad in propiedades.items()
     }).getInfo()

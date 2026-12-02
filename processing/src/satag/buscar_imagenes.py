@@ -16,10 +16,16 @@ from pathlib import Path
 
 from satag.conexion import FaltaConfiguracionError, inicializar_ee
 from satag.lotes import LoteInvalidoError, a_geometria_ee, leer_anillo
+from satag.ndvi import BUFFER_INTERIOR_M
+from satag.nubes import SIN_CLOUD_SCORE, UMBRAL_DESPEJADO
 from satag.sentinel2 import COLECCION_S2, listar_imagenes
 
 DIAS_POR_DEFECTO = 90
 NOTA_NUBOSIDAD = "Ojo: 'Nubes tile %' es la nubosidad de toda la escena (~110 x 110 km), no la del lote."
+NOTA_DESPEJADO = (
+    f"'Lote desp. %' es la parte del interior del lote sin nubes ni sombras según Cloud Score+ "
+    f"(cs_cdf >= {UMBRAL_DESPEJADO}). n/d = la imagen todavía no tiene Cloud Score+."
+)
 
 
 class RangoInvalidoError(ValueError):
@@ -35,6 +41,7 @@ class FilaImagen:
     tile: str
     nubes_escena_pct: float
     id: str
+    despejado_lote_pct: float | None = None  # None = sin Cloud Score+ (o no se calculó)
 
 
 def resolver_rango(desde: date | None, hasta: date | None, hoy: date) -> tuple[date, date]:
@@ -55,6 +62,8 @@ def armar_filas(datos: dict[str, list]) -> list[FilaImagen]:
 
     system:time_start viene en milisegundos desde 1970 en UTC (como System.currentTimeMillis en Java).
     """
+    # El servidor manda SIN_CLOUD_SCORE (-1) cuando la imagen no tiene Cloud Score+: acá pasa a None.
+    despejados = datos.get("despejado_pct", [None] * len(datos["id"]))
     return [
         FilaImagen(
             adquirida_utc=datetime.fromtimestamp(fecha_ms / 1000, tz=timezone.utc),
@@ -62,11 +71,17 @@ def armar_filas(datos: dict[str, list]) -> list[FilaImagen]:
             tile=tile,
             nubes_escena_pct=float(nubes),
             id=id_imagen,
+            despejado_lote_pct=None if despejado in (None, SIN_CLOUD_SCORE) else float(despejado),
         )
-        for id_imagen, fecha_ms, nubes, tile, satelite in zip(
-            datos["id"], datos["fecha_ms"], datos["nubes_pct"], datos["tile"], datos["satelite"], strict=True
+        for id_imagen, fecha_ms, nubes, tile, satelite, despejado in zip(
+            datos["id"], datos["fecha_ms"], datos["nubes_pct"], datos["tile"], datos["satelite"], despejados,
+            strict=True,
         )
     ]
+
+
+def _porcentaje_o_nd(valor: float | None) -> str:
+    return "n/d" if valor is None else f"{valor:.1f}"
 
 
 def formatear_reporte(nombre_lote: str, desde: date, hasta: date, filas: list[FilaImagen]) -> str:
@@ -76,12 +91,13 @@ def formatear_reporte(nombre_lote: str, desde: date, hasta: date, filas: list[Fi
         f"Colección: {COLECCION_S2}  |  {desde} a {hasta} (UTC)  |  {len(filas)} imágenes",
     ]
     if filas:
-        lineas += ["", f"{'Fecha (UTC)':<17} {'Satélite':<12} {'Tile':<6} {'Nubes tile %':>12}  ID"]
+        lineas += ["", f"{'Fecha (UTC)':<17} {'Satélite':<12} {'Tile':<6} {'Nubes tile %':>12} {'Lote desp. %':>12}  ID"]
         lineas += [
-            f"{f.adquirida_utc:%Y-%m-%d %H:%M} {f.satelite:<12} {f.tile:<6} {f.nubes_escena_pct:>12.1f}  {f.id}"
+            f"{f.adquirida_utc:%Y-%m-%d %H:%M} {f.satelite:<12} {f.tile:<6} {f.nubes_escena_pct:>12.1f}"
+            f" {_porcentaje_o_nd(f.despejado_lote_pct):>12}  {f.id}"
             for f in filas
         ]
-        lineas += ["", NOTA_NUBOSIDAD]
+        lineas += ["", NOTA_NUBOSIDAD, NOTA_DESPEJADO]
     return "\n".join(lineas)
 
 
@@ -108,7 +124,9 @@ def main() -> None:
     except (RangoInvalidoError, FaltaConfiguracionError) as error:
         sys.exit(str(error))
 
-    filas = armar_filas(listar_imagenes(a_geometria_ee(anillo), desde, hasta))
+    lote = a_geometria_ee(anillo)
+    interior = lote.buffer(-BUFFER_INTERIOR_M, maxError=1)
+    filas = armar_filas(listar_imagenes(lote, desde, hasta, interior=interior))
     print(formatear_reporte(propiedades.get("nombre", args.lote.name), desde, hasta, filas))
 
 

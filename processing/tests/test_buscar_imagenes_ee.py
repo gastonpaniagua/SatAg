@@ -34,3 +34,21 @@ def test_ca1_ca2_septiembre_2026_tiene_8_imagenes_ordenadas_e_incluye_el_ultimo_
 
 def test_ca5_un_dia_sin_pasada_devuelve_lista_vacia(earth_engine, lote_real):
     assert armar_filas(listar_imagenes(lote_real, date(2026, 11, 10), date(2026, 11, 10))) == []
+
+
+# --- HU-08 CA3: el porcentaje de la escena engaña; el del lote no ---------------------------
+
+@pytest.mark.parametrize(
+    "fecha, nubes_escena, despejado_lote",
+    [
+        pytest.param(date(2026, 11, 29), 10.5, 0.0, id="escena-casi-limpia-lote-tapado"),
+        pytest.param(date(2026, 9, 22), 92.3, 100.0, id="escena-nublada-lote-despejado"),
+    ],
+)
+def test_hu08_ca3_porcentaje_del_lote_frente_a_la_escena(earth_engine, lote_real, fecha, nubes_escena, despejado_lote):
+    interior = lote_real.buffer(-10, maxError=1)
+    filas = armar_filas(listar_imagenes(lote_real, fecha, fecha, interior=interior))
+
+    assert len(filas) == 1
+    assert filas[0].nubes_escena_pct == pytest.approx(nubes_escena, abs=0.1)
+    assert filas[0].despejado_lote_pct == pytest.approx(despejado_lote, abs=0.1)

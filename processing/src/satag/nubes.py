@@ -66,6 +66,38 @@ def enmascarar_nubes(imagen: ee.Image, id_imagen: str) -> ee.Image:
     return imagen.updateMask(despejado_cloud_score(id_imagen))
 
 
+# Marca que viaja desde el servidor cuando una imagen no tiene Cloud Score+. Se convierte a None
+# apenas llega a Python (ver buscar_imagenes.armar_filas): nunca se usa como un porcentaje.
+SIN_CLOUD_SCORE = -1
+
+
+def con_porcentaje_despejado(coleccion: ee.ImageCollection, interior: ee.Geometry) -> ee.ImageCollection:
+    """Agrega a cada imagen la propiedad 'despejado_pct': % del interior del lote despejado según Cloud Score+.
+
+    Se calcula en el servidor para toda la colección (HU-08): un solo getInfo() trae todos los valores.
+    reduceRegion promedia la máscara 0/1 a 10 m en la proyección de la imagen; los píxeles del borde
+    pesan según la parte que cae dentro del lote.
+    """
+    con_puntaje = coleccion.linkCollection(ee.ImageCollection(COLECCION_CLOUD_SCORE), [BANDA_CLOUD_SCORE])
+
+    def agregar(imagen: ee.Image) -> ee.Image:
+        despejado = imagen.select(BANDA_CLOUD_SCORE).gte(UMBRAL_DESPEJADO).unmask(0)
+        promedio = despejado.reduceRegion(
+            reducer=ee.Reducer.mean(),
+            geometry=interior,
+            crs=imagen.select("B4").projection(),
+            scale=10,
+        ).values().get(0)
+        porcentaje = ee.Algorithms.If(
+            imagen.bandNames().contains(BANDA_CLOUD_SCORE),
+            ee.Number(promedio).multiply(100),
+            SIN_CLOUD_SCORE,
+        )
+        return imagen.set("despejado_pct", porcentaje)
+
+    return con_puntaje.map(agregar)
+
+
 @dataclass(frozen=True)
 class ComparacionMascaras:
     """Cuántos píxeles del lote ve despejados cada método, y en cuántos coinciden."""

@@ -11,6 +11,7 @@ import pytest
 
 from conftest import CARPETA_FIXTURES
 from satag.buscar_imagenes import (
+    NOTA_DESPEJADO,
     NOTA_NUBOSIDAD,
     FilaImagen,
     RangoInvalidoError,
@@ -29,7 +30,7 @@ def datos_septiembre() -> dict:
 
 
 def sin_imagenes() -> dict:
-    return {"id": [], "fecha_ms": [], "nubes_pct": [], "tile": [], "satelite": []}
+    return {"id": [], "fecha_ms": [], "nubes_pct": [], "tile": [], "satelite": [], "despejado_pct": []}
 
 
 # --- CA2: rango de fechas inclusivo, por defecto 90 días -------------------------------
@@ -67,6 +68,7 @@ def test_ca3_arma_una_fila_por_imagen_con_fecha_utc():
         tile="20HMK",
         nubes_escena_pct=0.003915,
         id="20260902T141101_20260902T141321_T20HMK",
+        despejado_lote_pct=100.0,
     )
     assert [f.adquirida_utc.date() for f in filas] == [date(2026, 9, 2), date(2026, 9, 5), date(2026, 9, 10)]
 
@@ -75,7 +77,7 @@ def test_ca3_el_reporte_muestra_fecha_satelite_tile_nubosidad_e_id():
     filas = armar_filas(datos_septiembre())
     reporte = formatear_reporte("Lote X", date(2026, 9, 1), date(2026, 9, 10), filas)
 
-    assert "2026-09-05 14:21 Sentinel-2B  20HMK          76.3  20260905T140709_20260905T142031_T20HMK" in reporte
+    assert "2026-09-05 14:21 Sentinel-2B  20HMK          76.3          0.0  20260905T140709_20260905T142031_T20HMK" in reporte
     assert "2026-09-01 a 2026-09-10 (UTC)  |  3 imágenes" in reporte
 
 
@@ -108,3 +110,38 @@ def test_ca6_el_reporte_aclara_que_la_nubosidad_es_de_la_escena():
     reporte = formatear_reporte("Lote X", date(2026, 9, 1), date(2026, 9, 10), armar_filas(datos_septiembre()))
     assert NOTA_NUBOSIDAD in reporte
     assert "no la del lote" in NOTA_NUBOSIDAD
+
+
+# --- HU-08: porcentaje del lote despejado por imagen ---------------------------------------
+
+def test_hu08_ca1_cada_fila_trae_el_porcentaje_del_lote_despejado():
+    filas = armar_filas(datos_septiembre())
+    assert [f.despejado_lote_pct for f in filas] == pytest.approx([100.0, 0.0, 51.809], abs=0.001)
+
+
+def test_hu08_ca1_el_reporte_muestra_la_columna_y_explica_que_es():
+    filas = armar_filas(datos_septiembre())
+    reporte = formatear_reporte("Lote X", date(2026, 9, 1), date(2026, 9, 10), filas)
+
+    assert "Nubes tile %" in reporte and "Lote desp. %" in reporte
+    assert "51.8  20260910T140701_20260910T141854_T20HMK" in reporte
+    assert NOTA_DESPEJADO in reporte and "Cloud Score+" in NOTA_DESPEJADO
+
+
+def test_hu08_imagen_sin_cloud_score_se_muestra_como_nd():
+    from satag.nubes import SIN_CLOUD_SCORE
+
+    datos = datos_septiembre()
+    datos["despejado_pct"][1] = SIN_CLOUD_SCORE
+
+    filas = armar_filas(datos)
+    reporte = formatear_reporte("Lote X", date(2026, 9, 1), date(2026, 9, 10), filas)
+
+    assert filas[1].despejado_lote_pct is None
+    assert "76.3          n/d  20260905T140709_20260905T142031_T20HMK" in reporte
+
+
+def test_hu08_sin_el_dato_en_la_respuesta_las_filas_quedan_sin_porcentaje():
+    datos = datos_septiembre()
+    del datos["despejado_pct"]
+    assert all(f.despejado_lote_pct is None for f in armar_filas(datos))
