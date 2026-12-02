@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 
 from conftest import CARPETA_DATA
-from satag.analizar_ndvi import analizar, rutas_de_salida
+from satag.analizar_ndvi import SuperficieInsuficienteError, analizar, rutas_de_salida
 from satag.sentinel2 import SinImagenError
 
 pytestmark = pytest.mark.ee
@@ -32,3 +32,24 @@ def test_fecha_sin_imagen_no_genera_archivos(earth_engine, tmp_path):
     with pytest.raises(SinImagenError):
         analizar(CARPETA_DATA / "lote-arroyo-cabral-01.geojson", date(2026, 11, 10), tmp_path)
     assert list(tmp_path.iterdir()) == []
+
+
+# --- HU-09: imágenes con poca superficie válida (medido el 2026-12-01) ----------------------
+
+@pytest.mark.parametrize(
+    "fecha, porcentaje",
+    [
+        pytest.param(date(2026, 10, 12), r"0\.0", id="lote-totalmente-tapado"),
+        pytest.param(date(2026, 9, 10), r"51\.8", id="lote-tapado-a-medias"),
+    ],
+)
+def test_hu09_imagen_con_poca_superficie_valida_no_genera_archivos(earth_engine, tmp_path, fecha, porcentaje):
+    with pytest.raises(SuperficieInsuficienteError, match=porcentaje):
+        analizar(CARPETA_DATA / "lote-arroyo-cabral-01.geojson", fecha, tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_hu09_imagen_por_encima_del_minimo_se_analiza_sin_contar_lo_nublado(earth_engine, tmp_path):
+    resumen = analizar(CARPETA_DATA / "lote-arroyo-cabral-01.geojson", date(2026, 10, 5), tmp_path)
+    assert "válidos: 7421 (88.8 %)" in resumen
+    assert len(list(tmp_path.iterdir())) == 3

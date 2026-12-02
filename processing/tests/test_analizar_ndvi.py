@@ -8,11 +8,11 @@ import pytest
 
 from satag.analizar_ndvi import (
     AVISO_NDVI,
-    SinPixelesValidosError,
+    SuperficieInsuficienteError,
     formatear_resumen,
     leer_argumentos,
     rutas_de_salida,
-    verificar_que_hay_datos,
+    verificar_superficie_valida,
 )
 from satag.estadisticas import EstadisticasNdvi
 from satag.ndvi import NdviLote, Ventana
@@ -60,15 +60,36 @@ def test_resumen_aclara_que_el_ndvi_no_diagnostica():
     assert "no diagnostica" in AVISO_NDVI
 
 
-def test_sin_pixeles_validos_corta_el_analisis_con_un_mensaje_claro():
+def con_validos(validos: int, total: int = 1000) -> EstadisticasNdvi:
+    return EstadisticasNdvi(pixeles_total=total, pixeles_validos=validos, media=0.5, desvio=0.1, p10=0.4, p50=0.5, p90=0.6)
+
+
+def test_hu09_ca3_lote_totalmente_tapado_corta_con_un_mensaje_claro():
     tapado = EstadisticasNdvi(pixeles_total=200, pixeles_validos=0, media=None, desvio=None, p10=None, p50=None, p90=None)
 
-    with pytest.raises(SinPixelesValidosError, match="2026-10-12"):
-        verificar_que_hay_datos(tapado, date(2026, 10, 12))
+    with pytest.raises(SuperficieInsuficienteError, match=r"2026-10-12 tiene 0\.0 % del lote"):
+        verificar_superficie_valida(tapado, date(2026, 10, 12))
 
 
-def test_con_al_menos_un_pixel_valido_sigue():
-    verificar_que_hay_datos(ESTADISTICAS, date(2026, 11, 9))  # no lanza
+def test_hu09_ca1_por_debajo_del_minimo_corta_e_informa_el_porcentaje():
+    with pytest.raises(SuperficieInsuficienteError, match=r"51\.8 % del lote .*mínimo: 80 %"):
+        verificar_superficie_valida(con_validos(518), date(2026, 9, 10))
+
+
+@pytest.mark.parametrize("validos", [800, 887, 1000])
+def test_hu09_ca1_desde_el_minimo_inclusive_sigue(validos):
+    verificar_superficie_valida(con_validos(validos), date(2026, 10, 5))  # no lanza
+
+
+def test_hu09_ca1_apenas_por_debajo_del_minimo_corta():
+    with pytest.raises(SuperficieInsuficienteError):
+        verificar_superficie_valida(con_validos(799), date(2026, 10, 5))
+
+
+def test_hu09_ca2_el_minimo_es_80():
+    from satag.analizar_ndvi import MINIMO_VALIDO_PCT
+
+    assert MINIMO_VALIDO_PCT == 80.0
 
 
 def test_argumentos():

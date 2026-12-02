@@ -21,6 +21,7 @@ from satag.estadisticas import EstadisticasNdvi, calcular_estadisticas
 from satag.lotes import LoteInvalidoError, a_geometria_ee, leer_anillo
 from satag.mapa import guardar_limites, guardar_mapa_con_leyenda, guardar_overlay, limites_geograficos
 from satag.ndvi import NdviLote, ndvi_del_lote
+from satag.nubes import SinCloudScoreError
 from satag.sentinel2 import SinImagenError
 
 # Este archivo está en processing/src/satag/: parents[2] es la carpeta processing.
@@ -31,8 +32,13 @@ AVISO_NDVI = (
 )
 
 
-class SinPixelesValidosError(RuntimeError):
-    """La imagen no tiene ningún píxel válido dentro del lote."""
+# Mínimo de superficie del lote sin nubes ni sombras para analizar una imagen (HU-09, D21).
+# Con menos, las estadísticas describen solo una parte del lote y las zonas tapadas no se pueden comparar.
+MINIMO_VALIDO_PCT = 80.0
+
+
+class SuperficieInsuficienteError(RuntimeError):
+    """La imagen tiene menos superficie válida del lote que el mínimo (por ejemplo, por nubes)."""
 
 
 @dataclass(frozen=True)
@@ -51,10 +57,16 @@ def rutas_de_salida(carpeta: Path, id_lote: str, fecha: date) -> RutasSalida:
     )
 
 
-def verificar_que_hay_datos(estadisticas: EstadisticasNdvi, fecha: date) -> None:
-    """Corta el análisis si ningún píxel del lote tiene dato (por ejemplo, lote tapado por nubes)."""
-    if estadisticas.pixeles_validos == 0:
-        raise SinPixelesValidosError(f"La imagen del {fecha} no tiene píxeles válidos dentro del lote.")
+def verificar_superficie_valida(
+    estadisticas: EstadisticasNdvi, fecha: date, minimo_pct: float = MINIMO_VALIDO_PCT
+) -> None:
+    """Corta el análisis si la parte válida del lote es menor al mínimo, e informa el porcentaje."""
+    # Un lote totalmente tapado da 0 %, que siempre queda por debajo del mínimo: no necesita caso aparte.
+    if estadisticas.porcentaje_valido < minimo_pct:
+        raise SuperficieInsuficienteError(
+            f"La imagen del {fecha} tiene {estadisticas.porcentaje_valido:.1f} % del lote sin nubes ni sombras "
+            f"(mínimo: {minimo_pct:.0f} %). No se analiza. Probá satag.buscar_imagenes para ver otras fechas."
+        )
 
 
 def formatear_resumen(nombre_lote: str, ndvi: NdviLote, e: EstadisticasNdvi, rutas: RutasSalida) -> str:
@@ -79,7 +91,7 @@ def analizar(ruta_lote: Path, fecha: date, carpeta_salida: Path) -> str:
     propiedades, anillo = leer_anillo(ruta_lote)
     ndvi = ndvi_del_lote(a_geometria_ee(anillo), fecha)
     estadisticas = calcular_estadisticas(ndvi.valores, ndvi.dentro)
-    verificar_que_hay_datos(estadisticas, fecha)
+    verificar_superficie_valida(estadisticas, fecha)
 
     nombre = propiedades.get("nombre", ruta_lote.stem)
     rutas = rutas_de_salida(carpeta_salida, propiedades.get("id", ruta_lote.stem), fecha)
@@ -104,7 +116,7 @@ def main() -> None:
         print(analizar(args.lote, args.fecha, CARPETA_SALIDA))
     except LoteInvalidoError as error:
         sys.exit(f"Lote inválido: {error}")
-    except (FaltaConfiguracionError, SinImagenError, SinPixelesValidosError) as error:
+    except (FaltaConfiguracionError, SinImagenError, SinCloudScoreError, SuperficieInsuficienteError) as error:
         sys.exit(str(error))
 
 
