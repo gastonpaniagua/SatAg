@@ -8,6 +8,7 @@ MODULOS = [
     "satag.conexion",
     "satag.lotes",
     "satag.sentinel2",
+    "satag.nubes",
     "satag.ndvi",
     "satag.estadisticas",
     "satag.mapa",

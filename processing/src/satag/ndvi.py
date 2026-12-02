@@ -11,6 +11,7 @@ from datetime import date, datetime, timezone
 import ee
 import numpy as np
 
+from satag.nubes import enmascarar_nubes, ids_con_cloud_score, verificar_cloud_score
 from satag.sentinel2 import (
     BANDA_NIR,
     BANDA_ROJO,
@@ -80,14 +81,18 @@ def ndvi_y_validez(imagen: ee.Image, interior: ee.Geometry) -> ee.Image:
     """Imagen de tres bandas: 'ndvi' (0 donde no hay dato), 'dentro' y 'valido' (1 = sí).
 
     'dentro': el centro del píxel cae en el interior del lote (paint rasteriza así).
-    'valido': está dentro y el NDVI se pudo calcular (no está enmascarado: por ejemplo, por nubes en la Etapa 3).
+    'valido': está dentro y el NDVI se pudo calcular (no está enmascarado, por ejemplo por nubes:
+    ver nubes.enmascarar_nubes).
     Se usa una banda explícita de validez en vez de un valor "mágico" (como -9999) que podría
     confundirse con un dato.
     """
     # NDVI = (B8 - B4) / (B8 + B4). normalizedDifference enmascara los píxeles donde no se puede calcular.
     ndvi = imagen.normalizedDifference([BANDA_NIR, BANDA_ROJO]).rename("ndvi")
     dentro = ee.Image(0).byte().paint(ee.FeatureCollection([ee.Feature(interior)]), 1).rename("dentro")
-    valido = dentro.And(ndvi.mask()).rename("valido").toByte()
+    # unmask(0): donde la máscara misma no tiene dato, el píxel cuenta como no válido. Es defensivo:
+    # hoy computePixels ya devuelve 0 en esos píxeles (la mutación que lo quita no cambia los tests),
+    # pero ese comportamiento no está documentado, así que no dependemos de él.
+    valido = dentro.And(ndvi.mask()).unmask(0).rename("valido").toByte()
     return ndvi.unmask(0).addBands(dentro).addBands(valido)
 
 
@@ -113,11 +118,14 @@ def ndvi_del_lote(lote: ee.Geometry, fecha: date, buffer_interior_m: float = BUF
     datos = ee.Dictionary({
         "id": coleccion.aggregate_array("system:index"),
         "fecha_ms": coleccion.aggregate_array("system:time_start"),
+        "ids_cloud_score": ids_con_cloud_score(coleccion),
     }).getInfo()
     if not datos["id"]:
         raise SinImagenError(f"No hay imagen Sentinel-2 del lote el {fecha}.")
     id_imagen = datos["id"][0]
-    imagen = imagen_por_id(id_imagen)
+    verificar_cloud_score(id_imagen, datos["ids_cloud_score"])
+    # Los píxeles con nubes o sombras quedan enmascarados: ndvi_y_validez los marca como no válidos.
+    imagen = enmascarar_nubes(imagen_por_id(id_imagen), id_imagen)
 
     # Grilla nativa de la banda roja (B4 y B8 comparten grilla: verificado en el Paso 14).
     grilla = grilla_de_banda(imagen, BANDA_ROJO)
