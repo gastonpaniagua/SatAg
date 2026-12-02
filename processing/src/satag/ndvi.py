@@ -112,8 +112,24 @@ def bajar_pixeles(expresion: ee.Image, ventana: Ventana) -> np.ndarray:
     })
 
 
-def ndvi_del_lote(lote: ee.Geometry, fecha: date, buffer_interior_m: float = BUFFER_INTERIOR_M) -> NdviLote:
-    """Calcula el NDVI del lote en una fecha y baja sus píxeles. Lanza SinImagenError si no hay imagen."""
+@dataclass(frozen=True)
+class ImagenDelLote:
+    """La imagen de una fecha, todavía sin máscara de nubes, lista para recortar al lote."""
+
+    id_imagen: str
+    adquirida_utc: datetime
+    imagen: ee.Image
+    interior: ee.Geometry
+    ventana: Ventana
+
+
+def preparar_imagen_del_lote(
+    lote: ee.Geometry, fecha: date, buffer_interior_m: float = BUFFER_INTERIOR_M
+) -> ImagenDelLote:
+    """Busca la imagen de la fecha, verifica que tenga Cloud Score+ y arma la ventana del lote.
+
+    Lanza SinImagenError si no hay imagen y SinCloudScoreError si no tiene Cloud Score+.
+    """
     coleccion = imagenes_del_lote(lote, fecha, fin_exclusivo(fecha))
     datos = ee.Dictionary({
         "id": coleccion.aggregate_array("system:index"),
@@ -124,8 +140,7 @@ def ndvi_del_lote(lote: ee.Geometry, fecha: date, buffer_interior_m: float = BUF
         raise SinImagenError(f"No hay imagen Sentinel-2 del lote el {fecha}.")
     id_imagen = datos["id"][0]
     verificar_cloud_score(id_imagen, datos["ids_cloud_score"])
-    # Los píxeles con nubes o sombras quedan enmascarados: ndvi_y_validez los marca como no válidos.
-    imagen = enmascarar_nubes(imagen_por_id(id_imagen), id_imagen)
+    imagen = imagen_por_id(id_imagen)
 
     # Grilla nativa de la banda roja (B4 y B8 comparten grilla: verificado en el Paso 14).
     grilla = grilla_de_banda(imagen, BANDA_ROJO)
@@ -133,13 +148,25 @@ def ndvi_del_lote(lote: ee.Geometry, fecha: date, buffer_interior_m: float = BUF
     # Caja del interior en metros de la proyección nativa (ee.Projection sin escala = unidades del CRS).
     coords = interior.bounds(maxError=1, proj=ee.Projection(grilla.crs)).coordinates().getInfo()[0]
     xs, ys = [p[0] for p in coords], [p[1] for p in coords]
-    ventana = ventana_para_caja((min(xs), min(ys), max(xs), max(ys)), grilla)
+    return ImagenDelLote(
+        id_imagen=id_imagen,
+        adquirida_utc=datetime.fromtimestamp(datos["fecha_ms"][0] / 1000, tz=timezone.utc),
+        imagen=imagen,
+        interior=interior,
+        ventana=ventana_para_caja((min(xs), min(ys), max(xs), max(ys)), grilla),
+    )
 
-    pixeles = bajar_pixeles(ndvi_y_validez(imagen, interior), ventana)
+
+def ndvi_del_lote(lote: ee.Geometry, fecha: date, buffer_interior_m: float = BUFFER_INTERIOR_M) -> NdviLote:
+    """Calcula el NDVI del lote en una fecha, sin nubes ni sombras, y baja sus píxeles."""
+    preparada = preparar_imagen_del_lote(lote, fecha, buffer_interior_m)
+    # Los píxeles con nubes o sombras quedan enmascarados: ndvi_y_validez los marca como no válidos.
+    imagen = enmascarar_nubes(preparada.imagen, preparada.id_imagen)
+    pixeles = bajar_pixeles(ndvi_y_validez(imagen, preparada.interior), preparada.ventana)
     return NdviLote(
         valores=aplicar_validez(pixeles["ndvi"], pixeles["valido"]),
         dentro=pixeles["dentro"].astype(bool),
-        ventana=ventana,
-        id_imagen=id_imagen,
-        adquirida_utc=datetime.fromtimestamp(datos["fecha_ms"][0] / 1000, tz=timezone.utc),
+        ventana=preparada.ventana,
+        id_imagen=preparada.id_imagen,
+        adquirida_utc=preparada.adquirida_utc,
     )

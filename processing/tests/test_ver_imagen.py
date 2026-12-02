@@ -38,3 +38,19 @@ def test_ca3_el_margen_y_el_lado_se_pueden_cambiar():
 
 def test_ca5_nombre_del_png_es_lote_fecha_rgb():
     assert nombre_archivo("arroyo-cabral-01", date(2026, 11, 9)) == "arroyo-cabral-01_2026-11-09_rgb.png"
+
+
+# --- HU-07 CA4: imagen con la máscara resaltada --------------------------------------------
+
+def test_hu07_nombre_del_png_con_mascara_resaltada():
+    assert nombre_archivo("lote", date(2026, 9, 10), "cloud-score") == "lote_2026-09-10_rgb_cloud-score.png"
+    assert nombre_archivo("lote", date(2026, 9, 10), "scl") == "lote_2026-09-10_rgb_scl.png"
+
+
+def test_hu07_la_mascara_es_opcional_y_solo_acepta_cloud_score_o_scl():
+    import pytest
+
+    assert leer_argumentos(["l.geojson", "--fecha", "2026-09-10"]).mascara is None
+    assert leer_argumentos(["l.geojson", "--fecha", "2026-09-10", "--mascara", "scl"]).mascara == "scl"
+    with pytest.raises(SystemExit):
+        leer_argumentos(["l.geojson", "--fecha", "2026-09-10", "--mascara", "otra"])

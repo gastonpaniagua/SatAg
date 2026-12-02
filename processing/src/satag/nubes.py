@@ -5,7 +5,10 @@ nubes y también sombras de nubes. Sus imágenes tienen el mismo system:index qu
 Sentinel-2, así que se vinculan por ID (verificado en el catálogo de Earth Engine el 2026-12-01).
 """
 
+from dataclasses import dataclass
+
 import ee
+import numpy as np
 
 COLECCION_CLOUD_SCORE = "GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED"
 # cs_cdf: probabilidad de que el píxel esté despejado, estimada con la historia de ese lugar.
@@ -13,6 +16,10 @@ BANDA_CLOUD_SCORE = "cs_cdf"
 # Umbral del ejemplo oficial. La documentación indica que entre 0,50 y 0,65 suele funcionar bien;
 # más alto elimina también neblina, nubes finas y sombras de cirros.
 UMBRAL_DESPEJADO = 0.60
+
+# SCL (Scene Classification, 20 m) viene en cada imagen L2A. Clases de nube o sombra según el catálogo:
+# 3 = sombra de nube, 8 = nube de probabilidad media, 9 = nube de probabilidad alta, 10 = cirro.
+CLASES_SCL_NUBE_O_SOMBRA = (3, 8, 9, 10)
 
 
 class SinCloudScoreError(LookupError):
@@ -37,11 +44,53 @@ def ids_con_cloud_score(coleccion: ee.ImageCollection) -> ee.List:
     )
 
 
+def despejado_cloud_score(id_imagen: str, umbral: float = UMBRAL_DESPEJADO) -> ee.Image:
+    """1 = despejado según Cloud Score+ (cs_cdf >= umbral), 0 = nube o sombra; enmascarado si no hay dato."""
+    puntaje = ee.Image(f"{COLECCION_CLOUD_SCORE}/{id_imagen}").select(BANDA_CLOUD_SCORE)
+    return puntaje.gte(umbral)
+
+
+def despejado_scl(imagen: ee.Image) -> ee.Image:
+    """1 = despejado según la banda SCL de la imagen, 0 = clase de nube o sombra."""
+    clases = list(CLASES_SCL_NUBE_O_SOMBRA)
+    nube_o_sombra = imagen.select("SCL").remap(clases, [1] * len(clases), 0)
+    return nube_o_sombra.Not()
+
+
 def enmascarar_nubes(imagen: ee.Image, id_imagen: str) -> ee.Image:
     """Enmascara los píxeles con cs_cdf menor al umbral.
 
     Donde Cloud Score+ no tiene dato, gte() da un píxel enmascarado y updateMask lo deja
     fuera: ante la duda, el píxel no se usa.
     """
-    puntaje = ee.Image(f"{COLECCION_CLOUD_SCORE}/{id_imagen}").select(BANDA_CLOUD_SCORE)
-    return imagen.updateMask(puntaje.gte(UMBRAL_DESPEJADO))
+    return imagen.updateMask(despejado_cloud_score(id_imagen))
+
+
+@dataclass(frozen=True)
+class ComparacionMascaras:
+    """Cuántos píxeles del lote ve despejados cada método, y en cuántos coinciden."""
+
+    pixeles_lote: int
+    despejado_cloud_score: int
+    despejado_scl: int
+    coinciden: int  # los dos dicen lo mismo (despejado o tapado)
+    solo_cloud_score: int  # despejado para Cloud Score+, nube o sombra para SCL
+    solo_scl: int  # despejado para SCL, nube o sombra para Cloud Score+
+
+    def porcentaje(self, cantidad: int) -> float:
+        return 100 * cantidad / self.pixeles_lote if self.pixeles_lote else 0.0
+
+
+def comparar_mascaras(dentro: np.ndarray, cloud_score: np.ndarray, scl: np.ndarray) -> ComparacionMascaras:
+    """Compara las dos máscaras píxel a píxel, solo dentro del lote (arreglos de 0/1 de la misma forma)."""
+    dentro = dentro.astype(bool)
+    cs = cloud_score.astype(bool)[dentro]
+    sc = scl.astype(bool)[dentro]
+    return ComparacionMascaras(
+        pixeles_lote=int(dentro.sum()),
+        despejado_cloud_score=int(cs.sum()),
+        despejado_scl=int(sc.sum()),
+        coinciden=int((cs == sc).sum()),
+        solo_cloud_score=int((cs & ~sc).sum()),
+        solo_scl=int((~cs & sc).sum()),
+    )
