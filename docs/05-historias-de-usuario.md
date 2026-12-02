@@ -124,14 +124,24 @@ Como asesor, quiero un mapa del NDVI con colores, para ver dónde están las dif
 
 ## Etapa 3 — Nubes y sombras
 ### HU-07 — Enmascarar nubes y sombras
-- CA1: Aplica Cloud Score+ con un umbral verificado en la documentación y justificado en el doc 00.
-- CA2: Validación visual contra el RGB en al menos tres fechas: una despejada, una nublada y una parcial.
-- CA3: Se compara con la máscara de la banda SCL y se documentan las diferencias.
+Como asesor, quiero que las nubes y sus sombras no entren en el análisis, para no confundirlas con problemas del cultivo.
+- CA1: Usa Cloud Score+ (`GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED`), banda `cs_cdf`, vinculada por `system:index`. Un píxel es válido si `cs_cdf ≥ 0,60` (valor del ejemplo oficial; rango recomendado 0,50–0,65). Justificado en el doc 00.
+- CA2: Los píxeles enmascarados quedan "sin dato": no cuentan en las estadísticas y son transparentes en el mapa.
+- CA3: Si una imagen no tiene Cloud Score+, se informa y no se analiza sin máscara.
+- CA4: Validación visual contra el RGB en tres fechas: despejada (09/11/2026), nublada (12/10/2026) y parcial (10/09/2026).
+- CA5: Se compara con la máscara SCL (clases 3, 8, 9 y 10) en esas fechas y se documentan las diferencias.
+
 ### HU-08 — Porcentaje despejado del lote por imagen
-- CA1: La búsqueda de imágenes informa el porcentaje de píxeles válidos dentro del lote.
+Como asesor, quiero saber qué parte de mi lote se ve en cada imagen, para elegir las fechas útiles.
+- CA1: La búsqueda de imágenes informa, por imagen, el porcentaje del interior del lote despejado según Cloud Score+, además de la nubosidad de la escena.
+- CA2: Se calcula para todo el listado con un único `getInfo()`.
+- CA3: Validación con fechas reales: 29/11/2026 (escena 10,5 %, lote 0 % despejado) y 22/09/2026 (escena 92,3 %, lote 100 % despejado).
+
 ### HU-09 — Descartar imágenes con poca superficie válida
-- CA1: Una imagen con un porcentaje válido menor al mínimo no produce estadísticas ni mapa, y queda marcada `sin_datos`.
-- CA2: El mínimo está justificado en el doc 00.
+Como asesor, quiero que no se analicen imágenes con el lote casi tapado, para no sacar conclusiones de una parte chica del lote.
+- CA1: Si el porcentaje válido del lote es menor al mínimo, el análisis no genera estadísticas ni mapa, e informa el porcentaje.
+- CA2: El mínimo está justificado en el doc 00 (propuesta inicial: 80 %, a confirmar con datos en el paso).
+- CA3: Con una imagen totalmente tapada (12/10/2026), el análisis corta con un mensaje claro.
 
 ## Etapa 4 — Anomalías
 ### HU-10 — Detectar zonas anómalas
