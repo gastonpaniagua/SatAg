@@ -28,11 +28,20 @@ class ErroresApi extends ResponseEntityExceptionHandler {
 	@Override
 	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException error,
 			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-		ProblemDetail cuerpo = ProblemDetail.forStatusAndDetail(status, "Hay datos inválidos");
 		Map<String, String> errores = error.getBindingResult().getFieldErrors().stream().collect(
 				Collectors.toMap(e -> e.getField(), e -> e.getDefaultMessage(), (primero, otro) -> primero));
+		return handleExceptionInternal(error, datosInvalidos(errores), headers, status, request);
+	}
+
+	@ExceptionHandler
+	ProblemDetail datoInvalido(DatoInvalidoException error) {
+		return datosInvalidos(Map.of(error.getCampo(), error.getMessage()));
+	}
+
+	private static ProblemDetail datosInvalidos(Map<String, String> errores) {
+		ProblemDetail cuerpo = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Hay datos inválidos");
 		cuerpo.setProperty("errores", errores);
-		return handleExceptionInternal(error, cuerpo, headers, status, request);
+		return cuerpo;
 	}
 
 }

@@ -12,7 +12,7 @@ import com.satag.backend.comun.Restricciones;
 
 @Service
 @Transactional
-class EstablecimientoService {
+public class EstablecimientoService {
 
 	private final EstablecimientoRepository establecimientos;
 
@@ -27,7 +27,7 @@ class EstablecimientoService {
 
 	/** Si es de otro usuario responde lo mismo que si no existe: no revela qué ids están en uso. */
 	@Transactional(readOnly = true)
-	Establecimiento buscar(Long id, Long usuarioId) {
+	public Establecimiento buscar(Long id, Long usuarioId) {
 		return establecimientos.findByIdAndUsuarioId(id, usuarioId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe ese establecimiento"));
 	}
