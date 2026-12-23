@@ -8,7 +8,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 
 ## Estado actual
 
-✅ **Etapa 5 cerrada:** evolución del NDVI medio del lote (gráfico y CSV) y mapa de diferencias entre dos fechas. Con esto queda completo el análisis en Python; sigue el backend.
+✅ **Etapa 5 cerrada:** evolución del NDVI medio del lote (gráfico y CSV) y mapa de diferencias entre dos fechas. Con esto queda completo el análisis en Python; el backend está en curso (Etapa 6).
 
 | Funcionalidad | Estado |
 |---|---|
@@ -21,7 +21,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 | Detección de anomalías | Hecha (zonas de NDVI bajo y alto; no indica la causa) |
 | Análisis temporal | Hecha (serie del NDVI medio y mapa de diferencias) |
 | Mapa interactivo | Pendiente |
-| Backend (Spring Boot + PostGIS) | Pendiente |
+| Backend (Spring Boot + PostGIS) | En curso |
 | Frontend (React + Leaflet) | Pendiente |
 | Informes | Pendiente |
 
@@ -36,6 +36,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 ```
 SatAg/
 ├── .github/workflows/  # CI (GitHub Actions)
+├── backend/            # API (Spring Boot + PostGIS)
 ├── processing/         # Procesamiento satelital (Python + Earth Engine)
 │   ├── src/satag/      # Paquete satag: módulos y scripts
 │   └── tests/          # Tests (pytest) y fixtures
@@ -72,6 +73,14 @@ Desde `processing`, con el entorno activado:
 | `python -m satag.ver_serie ../data/lote-arroyo-cabral-01.geojson` | Muestra la evolución del NDVI medio en los últimos 90 días (`--desde` / `--hasta` para cambiar el rango), con gráfico y CSV en `processing/output/` |
 | `python -m satag.comparar_fechas ../data/lote-arroyo-cabral-01.geojson --inicial 2026-09-02 --final 2026-10-05` | Compara el NDVI entre dos fechas y genera el mapa de diferencias en `processing/output/` |
 
+### Backend
+
+Requisitos: Java 21 y Docker en ejecución. Desde `backend`:
+
+| Comando | Qué hace |
+|---|---|
+| `.\mvnw spring-boot:test-run` | Levanta la API en http://localhost:8081 con una base PostGIS descartable: los datos se borran al cerrarla |
+
 ## Tests
 
 | Comando | Qué corre |
@@ -79,11 +88,13 @@ Desde `processing`, con el entorno activado:
 | `python -m pytest` | Todos los tests; los de Earth Engine en vivo (`ee`) se saltean si no hay `EE_PROJECT` |
 | `python -m pytest -m "not ee"` | Solo los tests sin Earth Engine (lo que corre la CI) |
 | `python -m pytest -m ee` | Solo los tests contra Earth Engine en vivo |
+| `.\mvnw verify` (desde `backend`) | Los tests del backend contra PostGIS real (Testcontainers) |
 
 ## Tecnologías
 
 - **Procesamiento:** Python 3.13, Earth Engine Python API, NumPy, Matplotlib
-- **Previstas:** Java + Spring Boot, PostgreSQL + PostGIS, React + Leaflet, Docker
+- **Backend:** Java 21, Spring Boot 4.2, Flyway, PostgreSQL 17 + PostGIS 3.7, Testcontainers
+- **Previstas:** React + Leaflet, Docker Compose
 
 ## Documentación
 
