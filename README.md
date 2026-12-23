@@ -8,7 +8,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 
 ## Estado actual
 
-✅ **Etapa 3 cerrada:** nubes y sombras enmascaradas con Cloud Score+ (comparado con SCL y validado contra fotos en color real), porcentaje del lote despejado en cada imagen y descarte de imágenes con menos del 80 % del lote visible.
+✅ **Etapa 4 cerrada:** detección de zonas con NDVI bajo o alto respecto de la mediana del lote, con su polígono, superficie y NDVI medio, en la consola, en el mapa y en un GeoJSON.
 
 | Funcionalidad | Estado |
 |---|---|
@@ -18,7 +18,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 | Imagen en color real (RGB) del lote | Hecha (PNG estático) |
 | Cálculo de NDVI | Hecha (sin nubes ni sombras) |
 | Filtrado de nubes y sombras | Hecha (Cloud Score+) |
-| Detección de anomalías | Pendiente |
+| Detección de anomalías | Hecha (zonas de NDVI bajo y alto; no indica la causa) |
 | Análisis temporal | Pendiente |
 | Mapa interactivo | Pendiente |
 | Backend (Spring Boot + PostGIS) | Pendiente |
@@ -26,6 +26,8 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 | Informes | Pendiente |
 
 ![Lote Arroyo Cabral 01, Sentinel-2C, 9/11/2026](docs/img/arroyo-cabral-01_2026-11-09_rgb.png)
+
+![Zonas anómalas en el lote vecino, 2/9/2026](docs/img/arroyo-cabral-vecino-norte_2026-09-02_ndvi.png)
 
 ## Estructura del repositorio
 
@@ -64,7 +66,7 @@ Desde `processing`, con el entorno activado:
 | `python -m satag.buscar_imagenes ../data/lote-arroyo-cabral-01.geojson` | Lista las imágenes Sentinel-2 de los últimos 90 días, con la nubosidad de la escena y el porcentaje del lote despejado (`--desde` / `--hasta` para cambiar el rango) |
 | `python -m satag.ver_imagen ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09` | Genera la imagen en color real del lote en `processing/output/` (`--mascara cloud-score` o `scl` resalta en magenta las nubes y sombras) |
 | `python -m satag.comparar_mascaras ../data/lote-arroyo-cabral-01.geojson --fechas 2026-09-10 2026-10-15` | Compara las máscaras Cloud Score+ y SCL dentro del lote |
-| `python -m satag.analizar_ndvi ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09` | Calcula el NDVI del lote sin nubes ni sombras (requiere al menos el 80 % despejado): estadísticas en consola, mapa con leyenda, overlay y límites para Leaflet en `processing/output/` |
+| `python -m satag.analizar_ndvi ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09` | Calcula el NDVI del lote sin nubes ni sombras (requiere al menos el 80 % despejado): estadísticas en consola, zonas anómalas, mapa con leyenda, overlay, límites y GeoJSON de zonas para Leaflet en `processing/output/` |
 
 ## Tests
 

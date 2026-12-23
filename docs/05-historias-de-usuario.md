@@ -15,9 +15,9 @@ Los criterios de las etapas 3 en adelante se refinan al arrancar cada etapa.
 | HU-07 | Enmascarar nubes y sombras | Alta | L | 3 | Hecha |
 | HU-08 | Porcentaje despejado del lote por imagen | Alta | S | 3 | Hecha |
 | HU-09 | Descartar imágenes con poca superficie válida | Alta | S | 3 | Hecha |
-| HU-10 | Detectar zonas anómalas | Alta | L | 4 | Pendiente |
-| HU-11 | Polígonos y superficie de las zonas | Alta | M | 4 | Pendiente |
-| HU-12 | Tamaño mínimo de zona | Media | S | 4 | Pendiente |
+| HU-10 | Detectar zonas anómalas | Alta | L | 4 | Hecha |
+| HU-11 | Polígonos y superficie de las zonas | Alta | M | 4 | Hecha |
+| HU-12 | Tamaño mínimo de zona | Media | S | 4 | Hecha |
 | HU-13 | Serie temporal del NDVI | Alta | M | 5 | Pendiente |
 | HU-14 | Mapa de diferencias entre dos fechas | Media | M | 5 | Pendiente |
 | HU-15 | Registro e inicio de sesión | Alta | M | 6 | Pendiente |
@@ -167,10 +167,24 @@ Como asesor, quiero que no se analicen imágenes con el lote casi tapado, para n
 - CA1: El método y sus parámetros (por ejemplo, el desvío respecto de la mediana del lote) están justificados en el doc 00.
 - CA2: Distingue zonas de NDVI bajo y de NDVI alto.
 - CA3: El resultado muestra el aviso de que el NDVI no diagnostica la causa.
+
+**Cobertura (cerrada 2026-12-23):**
+- CA1: método y umbral justificados en D22; `tests/test_anomalias.py` (CI).
+- CA2: detección en `tests/test_anomalias.py`, consola en `tests/test_analizar_ndvi.py` y contornos en `tests/test_mapa.py` (CI); valores reales en `tests/test_anomalias_ee.py` (solo local) y CP-HU10-01.
+- CA3: aviso en la consola en `tests/test_analizar_ndvi.py` (CI) y en el GeoJSON en `tests/test_analizar_ndvi_ee.py` (solo local); CP-HU10-01.
+- **Solo manual (CP-HU10-02):** que el comando dibuje las zonas en el mapa (la mutación no fue detectada por tests automáticos).
+
 ### HU-11 — Polígonos y superficie de las zonas
 - CA1: Cada zona es un polígono, con su superficie en ha y su NDVI medio.
+
+**Cobertura (cerrada 2026-12-23):**
+- CA1: contorno, huecos, NDVI medio y GeoJSON en `tests/test_poligonos.py` (CI); superficie y ubicación reales en `tests/test_poligonos_ee.py` (solo local) y CP-HU11-01. La validez con PostGIS real se prueba en la Etapa 6.
+
 ### HU-12 — Tamaño mínimo de zona
 - CA1: Las zonas menores al tamaño mínimo (justificado) se descartan.
+
+**Cobertura (cerrada 2026-12-23):**
+- CA1: agrupación, descarte y mínimo de 0,20 ha en `tests/test_zonas.py` (CI) y CP-HU12-01. Mínimo justificado en D23.
 
 ## Etapa 5 — Análisis temporal
 ### HU-13 — Serie temporal del NDVI

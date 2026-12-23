@@ -1,6 +1,6 @@
 # 07 — Plan de pruebas manuales
 
-Casos que necesitan Earth Engine en vivo o validación visual. Los ejecuta Gaston; Claude los revisa y los normaliza. **Excepción:** los 7 casos de la Etapa 3 los ejecutó Claude el 2026-12-23, a pedido de Gaston.
+Casos que necesitan Earth Engine en vivo o validación visual. Los ejecuta Gaston; Claude los revisa y los normaliza. **Excepción:** desde la Etapa 3 (2026-12-23) los ejecuta Claude, a pedido de Gaston y hasta que él avise.
 
 Formato: **CP-HUxx-nn** · Cubre · Precondiciones · Pasos · Resultado esperado · Resultado real · Estado (Pasó / Falló / Pendiente) · Fecha.
 
@@ -196,4 +196,51 @@ Formato: **CP-HUxx-nn** · Cubre · Precondiciones · Pasos · Resultado esperad
   - "Píxeles del lote: 8361 | válidos: 7421 (88.8 %)" y NDVI medio ≈ 0,194.
   - En el mapa, un sector del lote **sin color** (transparente): es la parte que estaba tapada por nubes o sombras, que no entra en las estadísticas.
 - **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): 7421 válidos, media 0,194 y dos sectores sin color. Observación: quedan sombras tenues sin enmascarar alrededor de esos sectores y una franja de NDVI más alto al noreste (0,46 ha) que no aparece el 25/09 ni el 01/11; parece un artefacto de la imagen. A tener en cuenta en la Etapa 4.
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+## Etapa 4
+
+**Precondiciones comunes:** las mismas de la Etapa 0 (terminal en `processing`, venv activado, `EE_PROJECT` cargada).
+**Paso 0 (una sola vez, antes de empezar):** vaciar `output` para que cada caso genere sus propios archivos:
+`Remove-Item output\*`
+
+### CP-HU10-01 — Zonas anómalas en la consola
+- **Cubre:** HU-10 CA2 y CA3, HU-11 CA1.
+- **Pasos:** `python -m satag.analizar_ndvi ..\data\lote-arroyo-cabral-vecino-norte.geojson --fecha 2026-09-02`
+- **Esperado:**
+  - "Zonas anómalas: 2 (más de 0.10 de diferencia con la mediana del lote (0.704), desde 0.20 ha)".
+  - Zona 1: NDVI bajo, 8,32 ha, NDVI medio 0,562. Zona 2: NDVI alto, 1,28 ha, NDVI medio 0,823.
+  - Al final, el aviso de que el NDVI no diagnostica la causa.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+### CP-HU10-02 — Contorno de las zonas en el mapa
+- **Cubre:** HU-10 CA2. **Único control** de que el comando dibuja las zonas en el mapa.
+- **Precondición:** haber ejecutado CP-HU10-01.
+- **Pasos:** abrir `output\arroyo-cabral-vecino-norte_2026-09-02_ndvi.png`.
+- **Esperado:**
+  - Zona 1: contorno **naranja continuo** al este, sobre la parte más clara del lote.
+  - Zona 2: contorno **azul punteado** al norte, sobre la parte más oscura.
+  - Cada zona tiene su número al lado, y abajo hay una leyenda con "NDVI bajo" y "NDVI alto".
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+### CP-HU11-01 — Ubicación de los polígonos
+- **Cubre:** HU-11 CA1.
+- **Precondición:** haber ejecutado CP-HU10-01.
+- **Pasos:**
+  1. Entrar a https://geojson.io y arrastrar al mapa `output\arroyo-cabral-vecino-norte_2026-09-02_ndvi_zonas.geojson`.
+  2. Hacer clic en cada polígono para ver sus propiedades.
+- **Esperado:**
+  - Dos polígonos dentro del pivote que está al norte del lote propio, junto a la ruta: uno grande al este y uno chico al norte, como en el mapa de CP-HU10-02.
+  - Propiedades: `numero` 1, `tipo` baja, `superficie_ha` 8.32, `ndvi_medio` 0.562; y `numero` 2, `tipo` alta, `superficie_ha` 1.28, `ndvi_medio` 0.823.
+  - El fondo del mapa puede ser de otra fecha: se controla la ubicación, no los colores.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): sobre el fondo satelital, los dos polígonos caen dentro del círculo de riego, al este de la RPS 358.
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+### CP-HU12-01 — Descarte de las zonas chicas
+- **Cubre:** HU-12 CA1.
+- **Pasos:** `python -m satag.analizar_ndvi ..\data\lote-arroyo-cabral-01.geojson --fecha 2026-09-15`
+- **Esperado:** "Zonas anómalas: 1", NDVI alto, 0,26 ha, NDVI medio 0,552. Sin el mínimo aparecería también una zona baja de 0,11 ha junto al casco, que no debe figurar.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
 - **Estado:** Pasó · **Fecha:** 2026-12-23
