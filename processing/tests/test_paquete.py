@@ -11,6 +11,7 @@ MODULOS = [
     "satag.nubes",
     "satag.ndvi",
     "satag.estadisticas",
+    "satag.anomalias",
     "satag.mapa",
     "satag.analizar_ndvi",
     "satag.comparar_mascaras",
