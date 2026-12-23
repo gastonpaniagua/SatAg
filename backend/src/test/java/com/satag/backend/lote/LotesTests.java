@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -162,6 +163,52 @@ class LotesTests {
 		enviar(put("/api/lotes/" + id), ana, "Lote 1",
 				anillo("[-63.41,-32.53],[-63.40,-32.52],[-63.40,-32.53],[-63.41,-32.52],[-63.41,-32.53]"))
 				.andExpect(status().isBadRequest());
+	}
+
+	/** Con más decimales de los que entrega la API, como los que manda un mapa al dibujar. */
+	static final String CON_DECIMALES = anillo("[-63.4123456789012,-32.53],[-63.40,-32.53],[-63.40,-32.52],[-63.4123456789012,-32.53]");
+
+	long crearConSolicitud(String nombre) throws Exception {
+		String respuesta = enviar(post(rutaDe(campoDeAna)), ana, nombre, CON_DECIMALES).andReturn().getResponse()
+				.getContentAsString();
+		long id = json.readTree(respuesta).get("id").asLong();
+		jdbc.sql("INSERT INTO solicitud_analisis (lote_id, desde, hasta) VALUES (?, '2026-09-01', '2026-09-30')")
+				.param(id).update();
+		return id;
+	}
+
+	List<Long> lotesConSolicitudes() {
+		return jdbc.sql("SELECT lote_id FROM solicitud_analisis ORDER BY lote_id").query(Long.class).list();
+	}
+
+	@Test
+	void alCambiarElPoligonoSeBorranSoloLosAnalisisDeEseLote() throws Exception {
+		long lote = crearConSolicitud("Lote 1");
+		long otro = crearConSolicitud("Lote 2");
+
+		enviar(put("/api/lotes/" + lote), ana, "Lote 1", CUADRADO).andExpect(status().isOk());
+
+		assertThat(lotesConSolicitudes()).containsExactly(otro);
+	}
+
+	@Test
+	void alCambiarSoloElNombreSeConservanLosAnalisis() throws Exception {
+		long lote = crearConSolicitud("Lote 1");
+		String recibido = json.readTree(mvc.perform(get("/api/lotes/" + lote).session(ana)).andReturn().getResponse()
+				.getContentAsString()).get("geometria").toString();
+
+		enviar(put("/api/lotes/" + lote), ana, "Lote Norte", recibido).andExpect(status().isOk());
+
+		assertThat(lotesConSolicitudes()).containsExactly(lote);
+	}
+
+	@Test
+	void otroUsuarioNoPuedeBorrarAnalisisCambiandoElPoligono() throws Exception {
+		long lote = crearConSolicitud("Lote 1");
+
+		enviar(put("/api/lotes/" + lote), beto, "Lote 1", CUADRADO).andExpect(status().isNotFound());
+
+		assertThat(lotesConSolicitudes()).containsExactly(lote);
 	}
 
 	@Test

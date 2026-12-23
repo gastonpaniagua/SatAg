@@ -51,6 +51,16 @@ class LoteRepository {
 				.query(Lote.class).optional();
 	}
 
+	/**
+	 * Los análisis hechos con el polígono anterior ya no corresponden al lote. Se compara como GeoJSON, con los
+	 * decimales que entrega la API: así, cambiar solo el nombre y devolver el mismo polígono no borra nada.
+	 */
+	void borrarAnalisisSiCambiaElPoligono(Long id, String geojson, Long usuarioId) {
+		jdbc.sql("DELETE FROM solicitud_analisis s USING lote l, establecimiento e WHERE s.lote_id = l.id AND "
+				+ DEL_USUARIO + " AND l.id = :id AND ST_AsGeoJSON(l.geom) <> ST_AsGeoJSON(" + GEOMETRIA + ")")
+				.param("id", id).param("geojson", geojson).param("usuarioId", usuarioId).update();
+	}
+
 	/** Devuelve si había un lote de ese usuario para borrar. */
 	boolean borrar(Long id, Long usuarioId) {
 		return jdbc.sql("DELETE FROM lote l USING establecimiento e WHERE " + DEL_USUARIO + " AND l.id = :id")

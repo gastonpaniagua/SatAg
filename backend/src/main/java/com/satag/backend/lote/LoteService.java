@@ -50,6 +50,7 @@ class LoteService {
 
 	Lote editar(Long id, LotePedido pedido, Long usuarioId) {
 		String geojson = geojson(pedido);
+		lotes.borrarAnalisisSiCambiaElPoligono(id, geojson, usuarioId); // antes de perder el anterior
 		return guardar(() -> lotes.editar(id, pedido.nombre().strip(), geojson, usuarioId)
 				.orElseThrow(LoteService::noExiste));
 	}
