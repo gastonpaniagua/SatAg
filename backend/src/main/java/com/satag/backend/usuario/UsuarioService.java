@@ -1,11 +1,12 @@
 package com.satag.backend.usuario;
 
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+
+import com.satag.backend.comun.Restricciones;
 
 @Service
 class UsuarioService implements UserDetailsService {
@@ -26,8 +27,7 @@ class UsuarioService implements UserDetailsService {
 		}
 		catch (DataIntegrityViolationException error) {
 			// Decide la base y no una consulta previa: así tampoco fallan dos registros simultáneos.
-			if (error.getCause() instanceof ConstraintViolationException causa
-					&& "usuario_email_unico".equals(causa.getConstraintName())) {
+			if (Restricciones.fallo(error, "usuario_email_unico")) {
 				throw new EmailYaRegistradoException();
 			}
 			throw error;
