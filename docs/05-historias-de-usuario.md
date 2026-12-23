@@ -20,9 +20,9 @@ Los criterios de las etapas 3 en adelante se refinan al arrancar cada etapa.
 | HU-12 | Tamaño mínimo de zona | Media | S | 4 | Hecha |
 | HU-13 | Serie temporal del NDVI | Alta | M | 5 | Hecha |
 | HU-14 | Mapa de diferencias entre dos fechas | Media | M | 5 | Hecha |
-| HU-15 | Registro e inicio de sesión | Alta | M | 6 | Pendiente |
-| HU-16 | Gestionar establecimientos | Alta | S | 6 | Pendiente |
-| HU-17 | Gestionar lotes con su polígono | Alta | M | 6 | Pendiente |
+| HU-15 | Registro e inicio de sesión | Alta | M | 6 | Hecha |
+| HU-16 | Gestionar establecimientos | Alta | S | 6 | Hecha |
+| HU-17 | Gestionar lotes con su polígono | Alta | M | 6 | Hecha |
 | HU-18 | Pedir un análisis por rango de fechas | Alta | S | 7 | Pendiente |
 | HU-19 | Procesamiento de pedidos por el worker | Alta | L | 7 | Pendiente |
 | HU-20 | Sistema completo con Docker | Alta | M | 7 | Pendiente |
@@ -178,7 +178,7 @@ Como asesor, quiero que no se analicen imágenes con el lote casi tapado, para n
 - CA1: Cada zona es un polígono, con su superficie en ha y su NDVI medio.
 
 **Cobertura (cerrada 2026-12-23):**
-- CA1: contorno, huecos, NDVI medio y GeoJSON en `tests/test_poligonos.py` (CI); superficie y ubicación reales en `tests/test_poligonos_ee.py` (solo local) y CP-HU11-01. La validez con PostGIS real se prueba en la Etapa 6.
+- CA1: contorno, huecos, NDVI medio y GeoJSON en `tests/test_poligonos.py` (CI); superficie y ubicación reales en `tests/test_poligonos_ee.py` (solo local) y CP-HU11-01. La validez con PostGIS real se prueba en la Etapa 7, cuando se cree la tabla `zona_anomala`.
 
 ### HU-12 — Tamaño mínimo de zona
 - CA1: Las zonas menores al tamaño mínimo (justificado) se descartan.
@@ -202,12 +202,23 @@ Como asesor, quiero que no se analicen imágenes con el lote casi tapado, para n
 ## Etapa 6 — Backend
 ### HU-15 — Registro e inicio de sesión
 - CA1: Un usuario se registra y entra con email y contraseña (hash seguro).
+
+**Cobertura (cerrada 2026-12-23):**
+- CA1: registro, hash bcrypt, errores y mensaje único de credenciales en `backend/src/test/java/com/satag/backend/usuario/RegistroYSesionTests.java`; cookies y token CSRF con servidor real en `SesionPorHttpTests.java` (CI); CP-HU15-01. Sesión con cookie: D26.
+
 ### HU-16 — Gestionar establecimientos
 - CA1: Alta, listado, edición y baja de los propios establecimientos.
 - CA2: Un usuario no puede ver ni modificar los de otro (probado contra PostGIS real).
+
+**Cobertura (cerrada 2026-12-23):**
+- CA1 y CA2: `backend/src/test/java/com/satag/backend/establecimiento/EstablecimientosTests.java` y restricciones en `EsquemaTests.java` (CI, PostGIS real); CP-HU16-01.
+
 ### HU-17 — Gestionar lotes con su polígono
 - CA1: Alta de un lote con su polígono, que se valida en la base (`ST_IsValid`).
 - CA2: La superficie se calcula con `geography`.
+
+**Cobertura (cerrada 2026-12-23):**
+- CA1 y CA2: `backend/src/test/java/com/satag/backend/lote/LotesTests.java` y restricciones en `EsquemaTests.java` (CI, PostGIS real); CP-HU17-01. Incluye el aislamiento entre usuarios. SQL directo: D28.
 
 ## Etapa 7 — Integración
 ### HU-18 — Pedir un análisis por rango de fechas

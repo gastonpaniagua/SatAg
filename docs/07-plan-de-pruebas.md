@@ -286,3 +286,32 @@ Formato: **CP-HUxx-nn** · Cubre · Precondiciones · Pasos · Resultado esperad
 - **Esperado:** (1) avisa que el 10/09 tiene 51,8 % despejado y que el mínimo es 80 %; (2) avisa que la fecha inicial tiene que ser anterior a la final. Ninguno genera archivos.
 - **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston); los dos terminan con código de salida 1.
 - **Estado:** Pasó · **Fecha:** 2026-12-23
+
+## Etapa 6
+
+**Precondiciones comunes:** Docker en ejecución y la API levantada desde `backend` con `.\mvnw spring-boot:test-run` (base vacía). Los pedidos se hacen con un cliente HTTP que conserve las cookies, enviando el valor de la cookie `XSRF-TOKEN` en el encabezado `X-XSRF-TOKEN`. El token cambia al entrar y al salir.
+
+### CP-HU15-01 — Registro, entrada y salida
+- **Cubre:** HU-15 CA1.
+- **Pasos:**
+  1. `GET /api/sesion` sin haber entrado.
+  2. `POST /api/usuarios` con email `Ana@satag.test`, contraseña y nombre.
+  3. `POST /api/sesion` (formulario `email` y `password`) con una contraseña incorrecta y después con la correcta.
+  4. `GET /api/sesion`, `DELETE /api/sesion`, y otra vez `GET` con la cookie anterior.
+- **Esperado:** (1) 401. (2) 201, con el email en minúsculas y sin la contraseña. (3) 401 "Email o contraseña incorrectos" y después 204, con la cookie de sesión `HttpOnly` y `SameSite=Lax`. (4) 200 con los datos del usuario, 204, y 401: la cookie vieja ya no sirve.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+### CP-HU16-01 — Establecimientos de dos usuarios
+- **Cubre:** HU-16 CA1 y CA2.
+- **Pasos:** con dos usuarios, Ana crea "La Juanita"; Beto lista los suyos e intenta ver y borrar el de Ana; Ana lista los suyos. Con un lote cargado (CP-HU17-01), Ana intenta borrar el establecimiento; después borra el lote y el establecimiento.
+- **Esperado:** 201 al crear; la lista de Beto está vacía y recibe 404 al ver y al borrar; Ana sigue viendo el suyo. Con un lote, el borrado responde 409 "El establecimiento tiene lotes: primero hay que borrarlos"; sin lotes, 204.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+### CP-HU17-01 — Alta del lote real
+- **Cubre:** HU-17 CA1 y CA2.
+- **Pasos:** `POST /api/establecimientos/{id}/lotes` con la geometría de `data/lote-arroyo-cabral-01.geojson`; después, con un polígono cuyos lados se cruzan; Beto pide el lote de Ana.
+- **Esperado:** 201 con el polígono y una superficie de 87,64 ha (± 0,1); 400 con el error en `geometria`; 404 para Beto.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): superficie de 87,58 ha. La diferencia con Earth Engine está explicada en las limitaciones del doc 00.
+- **Estado:** Pasó · **Fecha:** 2026-12-23

@@ -8,12 +8,12 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 
 ## Estado actual
 
-✅ **Etapa 5 cerrada:** evolución del NDVI medio del lote (gráfico y CSV) y mapa de diferencias entre dos fechas. Con esto queda completo el análisis en Python; el backend está en curso (Etapa 6).
+✅ **Etapa 6 cerrada:** API con registro e inicio de sesión, establecimientos y lotes con su polígono, guardados en PostGIS. Cada usuario accede solo a sus datos. Sigue la integración con el análisis en Python.
 
 | Funcionalidad | Estado |
 |---|---|
 | Conexión con Google Earth Engine | Hecha |
-| Definición de lotes (GeoJSON con validación) | Hecha (sin backend: archivos en `data/`) |
+| Definición de lotes (GeoJSON con validación) | Hecha (archivos en `data/` y API) |
 | Búsqueda de imágenes Sentinel-2 de un lote | Hecha |
 | Imagen en color real (RGB) del lote | Hecha (PNG estático) |
 | Cálculo de NDVI | Hecha (sin nubes ni sombras) |
@@ -21,7 +21,8 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 | Detección de anomalías | Hecha (zonas de NDVI bajo y alto; no indica la causa) |
 | Análisis temporal | Hecha (serie del NDVI medio y mapa de diferencias) |
 | Mapa interactivo | Pendiente |
-| Backend (Spring Boot + PostGIS) | En curso |
+| Backend (Spring Boot + PostGIS) | Hecha (usuarios, establecimientos y lotes) |
+| Integración del backend con el análisis | Pendiente |
 | Frontend (React + Leaflet) | Pendiente |
 | Informes | Pendiente |
 
@@ -80,6 +81,17 @@ Requisitos: Java 21 y Docker en ejecución. Desde `backend`:
 | Comando | Qué hace |
 |---|---|
 | `.\mvnw spring-boot:test-run` | Levanta la API en http://localhost:8081 con una base PostGIS descartable: los datos se borran al cerrarla |
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /api/usuarios` | Registro |
+| `POST`, `GET` y `DELETE` de `/api/sesion` | Iniciar sesión, ver quién está conectado y cerrarla |
+| `GET` y `POST` de `/api/establecimientos` | Listar y crear establecimientos |
+| `GET`, `PUT` y `DELETE` de `/api/establecimientos/{id}` | Ver, editar y borrar uno |
+| `GET` y `POST` de `/api/establecimientos/{id}/lotes` | Listar y crear lotes (polígono en GeoJSON) |
+| `GET`, `PUT` y `DELETE` de `/api/lotes/{id}` | Ver, editar y borrar uno |
+
+La sesión usa una cookie `HttpOnly`. Los pedidos que modifican datos tienen que enviar el valor de la cookie `XSRF-TOKEN` en el encabezado `X-XSRF-TOKEN`.
 
 ## Tests
 

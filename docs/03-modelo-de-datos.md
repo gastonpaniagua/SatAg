@@ -2,7 +2,7 @@
 
 PostgreSQL + PostGIS. Geometrías guardadas en EPSG:4326 (D5); superficies calculadas con `geography`. Fechas y horas en UTC (`timestamptz`).
 
-Es el modelo previsto: las migraciones se escriben en la Etapa 6 y pueden ajustarlo.
+`usuario`, `establecimiento` y `lote` ya existen (migración V2, Etapa 6). Las demás tablas son el modelo previsto: se crean en la Etapa 7 y pueden ajustarse.
 
 ## Tablas
 
@@ -10,7 +10,7 @@ Es el modelo previsto: las migraciones se escriben en la Etapa 6 y pueden ajusta
 | Columna | Tipo | Notas |
 |---|---|---|
 | id | bigint PK | |
-| email | text | UNIQUE, en minúsculas |
+| email | text | UNIQUE; CHECK en minúsculas |
 | password_hash | text | |
 | nombre | text | |
 | creado_en | timestamptz | |
@@ -28,9 +28,9 @@ Es el modelo previsto: las migraciones se escriben en la Etapa 6 y pueden ajusta
 | Columna | Tipo | Notas |
 |---|---|---|
 | id | bigint PK | |
-| establecimiento_id | bigint FK → establecimiento | |
+| establecimiento_id | bigint FK → establecimiento | Un establecimiento con lotes no se puede borrar |
 | nombre | text | UNIQUE por establecimiento |
-| geom | geometry(Polygon, 4326) | CHECK `ST_IsValid(geom)`; índice GIST |
+| geom | geometry(Polygon, 4326) | CHECK `ST_IsValid(geom)` y no vacía; índice GIST. La API además exige que no tenga huecos y que esté dentro de Córdoba, igual que el procesamiento |
 | superficie_ha | numeric | Columna generada: `ST_Area(geom::geography) / 10000` |
 | creado_en | timestamptz | |
 
