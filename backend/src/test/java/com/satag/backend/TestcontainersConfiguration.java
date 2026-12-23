@@ -11,7 +11,7 @@ import org.testcontainers.utility.DockerImageName;
 
 /** Base PostGIS real y descartable para los tests. Spring toma de acá la conexión. */
 @TestConfiguration(proxyBeanMethods = false)
-class TestcontainersConfiguration {
+public class TestcontainersConfiguration {
 
 	static {
 		// Los tests no pasan por BackendApplication.main, que es donde la aplicación fija UTC.
