@@ -14,6 +14,8 @@ MODULOS = [
     "satag.anomalias",
     "satag.poligonos",
     "satag.serie",
+    "satag.grafico",
+    "satag.ver_serie",
     "satag.mapa",
     "satag.analizar_ndvi",
     "satag.comparar_mascaras",
