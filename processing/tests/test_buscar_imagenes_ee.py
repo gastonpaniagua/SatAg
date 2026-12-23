@@ -5,6 +5,7 @@ Usan rangos pasados y fijos; los valores esperados se observaron el 2026-11-29.
 
 from datetime import date
 
+import ee
 import pytest
 
 from conftest import CARPETA_DATA
@@ -52,3 +53,20 @@ def test_hu08_ca3_porcentaje_del_lote_frente_a_la_escena(earth_engine, lote_real
     assert len(filas) == 1
     assert filas[0].nubes_escena_pct == pytest.approx(nubes_escena, abs=0.1)
     assert filas[0].despejado_lote_pct == pytest.approx(despejado_lote, abs=0.1)
+
+
+def test_hu08_ca2_todo_el_listado_se_pide_en_un_solo_viaje(earth_engine, lote_real, monkeypatch):
+    pedidos = []
+    original = ee.data.computeValue
+
+    def contar(objeto):
+        pedidos.append(objeto)
+        return original(objeto)
+
+    monkeypatch.setattr(ee.data, "computeValue", contar)  # es lo que usa getInfo() por dentro
+    interior = lote_real.buffer(-10, maxError=1)
+    filas = armar_filas(listar_imagenes(lote_real, date(2026, 9, 1), date(2026, 9, 10), interior=interior))
+
+    assert len(filas) == 3
+    assert all(f.despejado_lote_pct is not None for f in filas)
+    assert len(pedidos) == 1

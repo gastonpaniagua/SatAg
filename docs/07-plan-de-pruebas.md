@@ -1,6 +1,6 @@
 # 07 — Plan de pruebas manuales
 
-Casos que necesitan Earth Engine en vivo o validación visual. Los ejecuta Gaston; Claude los revisa y los normaliza.
+Casos que necesitan Earth Engine en vivo o validación visual. Los ejecuta Gaston; Claude los revisa y los normaliza. **Excepción:** los 7 casos de la Etapa 3 los ejecutó Claude el 2026-12-23, a pedido de Gaston.
 
 Formato: **CP-HUxx-nn** · Cubre · Precondiciones · Pasos · Resultado esperado · Resultado real · Estado (Pasó / Falló / Pendiente) · Fecha.
 
@@ -114,3 +114,86 @@ Formato: **CP-HUxx-nn** · Cubre · Precondiciones · Pasos · Resultado esperad
   - El JSON tiene `"crs": "EPSG:4326"`, `leaflet_bounds` ≈ [[−32,53113, −63,41019], [−32,52117, −63,39822]] (primero sur y oeste, después norte y este) y `desvio_max_m` ≈ 4,24.
 - **Real:** Coincide con lo esperado (ejecutado por Gaston).
 - **Estado:** Pasó · **Fecha:** 2026-12-01
+
+## Etapa 3
+
+**Precondiciones comunes:** las mismas de la Etapa 0 (terminal en `processing`, venv activado, `EE_PROJECT` cargada).
+**Paso 0 (una sola vez, antes de empezar):** vaciar `output` para que cada caso genere sus propios archivos:
+`Remove-Item output\*`
+**Cómo leer las imágenes con máscara:** el **magenta** marca lo que la máscara considera nube o sombra; el borde amarillo es el lote.
+
+### CP-HU07-01 — Comparación de Cloud Score+ con SCL
+- **Cubre:** HU-07 CA5.
+- **Pasos:** `python -m satag.comparar_mascaras ..\data\lote-arroyo-cabral-01.geojson --fechas 2026-11-09 2026-10-12 2026-09-10 2026-10-15`
+- **Esperado:** primera línea con "Umbral Cloud Score+ (cs_cdf): 0.6" y, en % del lote (CS+ desp. / SCL desp. / Coinciden / Solo CS+ / Solo SCL):
+  - 09/11: 100,0 / 100,0 / 100,0 / 0,0 / 0,0
+  - 12/10: 0,0 / 0,0 / 100,0 / 0,0 / 0,0
+  - 10/09: 51,8 / 0,0 / 48,2 / 51,8 / 0,0
+  - 15/10: 0,0 / 40,6 / 59,4 / 0,0 / 40,6
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+### CP-HU07-02 — Validación visual de la fecha parcial (10/09)
+- **Cubre:** HU-07 CA4 y CA5. **Único control** de que el magenta marca lo tapado (y no lo despejado).
+- **Pasos:**
+  1. `python -m satag.ver_imagen ..\data\lote-arroyo-cabral-01.geojson --fecha 2026-09-10`
+  2. El mismo comando con `--mascara cloud-score`.
+  3. El mismo comando con `--mascara scl`.
+  4. Abrir las tres imágenes `output\arroyo-cabral-01_2026-09-10_rgb*.png` y compararlas.
+- **Esperado:**
+  - Sin máscara: el lote verde, con nubes blancas sueltas (una grande al norte y otras más tenues al oeste y al suroeste).
+  - Con `cloud-score`: el magenta cubre **esas nubes** y deja sin pintar el centro y el sureste del lote.
+  - Con `scl`: el magenta cubre **todo el lote** y también lotes vecinos que en la foto se ven despejados.
+- **Real:** Coincide en lo principal (ejecutado por Claude a pedido de Gaston): el magenta de `cloud-score` cubre las nubes y SCL pinta todo el lote (menos un píxel) y vecinos despejados. Precisión sobre lo esperado: además de las nubes blancas, `cloud-score` pinta la neblina tenue del suroeste, que llega hasta el centro, y manchas en el borde este; quedan sin pintar el centro-norte y la mayor parte del sureste.
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+### CP-HU07-03 — Validación visual de una fecha que SCL deja pasar (15/10)
+- **Cubre:** HU-07 CA4 y CA5.
+- **Pasos:** generar las tres imágenes del 15/10 (sin máscara, `--mascara cloud-score` y `--mascara scl`) y compararlas.
+- **Esperado:**
+  - Sin máscara: el lote cubierto de nubes, neblina y sombras en toda su superficie.
+  - Con `cloud-score`: todo el lote en magenta.
+  - Con `scl`: queda una zona del lote **sin pintar**, que en la foto sin máscara es nube rota o sombra (por eso SCL se descarta en D20).
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+### CP-HU07-04 — Fechas despejada y nublada con Cloud Score+
+- **Cubre:** HU-07 CA4.
+- **Pasos:** generar `--mascara cloud-score` para el 09/11 y para el 12/10, y abrir las dos imágenes.
+- **Esperado:** 09/11 sin magenta sobre el lote; 12/10 toda la imagen en magenta.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+### CP-HU08-01 — Porcentaje del lote despejado en la búsqueda
+- **Cubre:** HU-08 CA1 y CA3. **Único control** de que el comando pide y muestra la columna.
+- **Pasos:** `python -m satag.buscar_imagenes ..\data\lote-arroyo-cabral-01.geojson --desde 2026-09-01 --hasta 2026-11-30`
+- **Esperado:**
+  - "23 imágenes", con las columnas "Nubes tile %" y "Lote desp. %".
+  - 22/09: 92,3 en la escena y **100,0** en el lote; 29/11: 10,5 en la escena y **0,0** en el lote; 10/09: **51,8** en el lote.
+  - Al final, dos notas: la de la nubosidad de la escena y la que explica "Lote desp. %" (Cloud Score+, cs_cdf ≥ 0,6).
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston). El 05/10 figura con 88,7 acá y con 88,8 en `analizar_ndvi`: la búsqueda pondera los píxeles del borde y el análisis cuenta píxeles enteros.
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+### CP-HU09-01 — Imágenes con poca superficie válida
+- **Cubre:** HU-09 CA1 y CA3.
+- **Pasos:**
+  1. `python -m satag.analizar_ndvi ..\data\lote-arroyo-cabral-01.geojson --fecha 2026-10-12`
+  2. El mismo comando con `--fecha 2026-09-10`.
+  3. `Get-ChildItem output\*_ndvi*`
+- **Esperado:**
+  - 12/10: "La imagen del 2026-10-12 tiene 0.0 % del lote sin nubes ni sombras (mínimo: 80 %). No se analiza."
+  - 10/09: lo mismo con "51.8 %".
+  - El paso 3 no lista ningún archivo.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+### CP-HU09-02 — Imagen por encima del mínimo, con parte del lote tapada
+- **Cubre:** HU-07 CA2 y HU-09 CA1.
+- **Pasos:**
+  1. `python -m satag.analizar_ndvi ..\data\lote-arroyo-cabral-01.geojson --fecha 2026-10-05`
+  2. Abrir `output\arroyo-cabral-01_2026-10-05_ndvi.png`.
+- **Esperado:**
+  - "Píxeles del lote: 8361 | válidos: 7421 (88.8 %)" y NDVI medio ≈ 0,194.
+  - En el mapa, un sector del lote **sin color** (transparente): es la parte que estaba tapada por nubes o sombras, que no entra en las estadísticas.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): 7421 válidos, media 0,194 y dos sectores sin color. Observación: quedan sombras tenues sin enmascarar alrededor de esos sectores y una franja de NDVI más alto al noreste (0,46 ha) que no aparece el 25/09 ni el 01/11; parece un artefacto de la imagen. A tener en cuenta en la Etapa 4.
+- **Estado:** Pasó · **Fecha:** 2026-12-23

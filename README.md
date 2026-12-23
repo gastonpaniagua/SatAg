@@ -8,7 +8,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 
 ## Estado actual
 
-✅ **Etapa 2 cerrada:** NDVI del lote en la grilla nativa de 10 m, estadísticas (media, desvío y percentiles) y mapa con escala fija, más overlay y límites para Leaflet. Validado con un lote vecino con cultivo.
+✅ **Etapa 3 cerrada:** nubes y sombras enmascaradas con Cloud Score+ (comparado con SCL y validado contra fotos en color real), porcentaje del lote despejado en cada imagen y descarte de imágenes con menos del 80 % del lote visible.
 
 | Funcionalidad | Estado |
 |---|---|
@@ -16,8 +16,8 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 | Definición de lotes (GeoJSON con validación) | Hecha (sin backend: archivos en `data/`) |
 | Búsqueda de imágenes Sentinel-2 de un lote | Hecha |
 | Imagen en color real (RGB) del lote | Hecha (PNG estático) |
-| Cálculo de NDVI | Hecha (sin máscara de nubes: Etapa 3) |
-| Filtrado de nubes y sombras | Pendiente (hoy solo se ve la nubosidad de toda la escena) |
+| Cálculo de NDVI | Hecha (sin nubes ni sombras) |
+| Filtrado de nubes y sombras | Hecha (Cloud Score+) |
 | Detección de anomalías | Pendiente |
 | Análisis temporal | Pendiente |
 | Mapa interactivo | Pendiente |
@@ -61,9 +61,10 @@ Desde `processing`, con el entorno activado:
 |---|---|
 | `python -m satag.probar_conexion` | Verifica la conexión con Earth Engine |
 | `python -m satag.inspeccionar_lote ../data/lote-arroyo-cabral-01.geojson` | Valida el lote y muestra superficie, perímetro y centroide |
-| `python -m satag.buscar_imagenes ../data/lote-arroyo-cabral-01.geojson` | Lista las imágenes Sentinel-2 de los últimos 90 días (`--desde` / `--hasta` para cambiar el rango) |
-| `python -m satag.ver_imagen ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09` | Genera la imagen en color real del lote en `processing/output/` |
-| `python -m satag.analizar_ndvi ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09` | Calcula el NDVI del lote: estadísticas en consola, mapa con leyenda, overlay y límites para Leaflet en `processing/output/` |
+| `python -m satag.buscar_imagenes ../data/lote-arroyo-cabral-01.geojson` | Lista las imágenes Sentinel-2 de los últimos 90 días, con la nubosidad de la escena y el porcentaje del lote despejado (`--desde` / `--hasta` para cambiar el rango) |
+| `python -m satag.ver_imagen ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09` | Genera la imagen en color real del lote en `processing/output/` (`--mascara cloud-score` o `scl` resalta en magenta las nubes y sombras) |
+| `python -m satag.comparar_mascaras ../data/lote-arroyo-cabral-01.geojson --fechas 2026-09-10 2026-10-15` | Compara las máscaras Cloud Score+ y SCL dentro del lote |
+| `python -m satag.analizar_ndvi ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09` | Calcula el NDVI del lote sin nubes ni sombras (requiere al menos el 80 % despejado): estadísticas en consola, mapa con leyenda, overlay y límites para Leaflet en `processing/output/` |
 
 ## Tests
 

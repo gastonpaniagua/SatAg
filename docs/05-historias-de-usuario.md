@@ -12,9 +12,9 @@ Los criterios de las etapas 3 en adelante se refinan al arrancar cada etapa.
 | HU-04 | Calcular el NDVI de un lote en una fecha | Alta | M | 2 | Hecha |
 | HU-05 | Estadísticas de NDVI del lote | Alta | S | 2 | Hecha |
 | HU-06 | Mapa NDVI con leyenda | Alta | M | 2 | Hecha |
-| HU-07 | Enmascarar nubes y sombras | Alta | L | 3 | Pendiente |
-| HU-08 | Porcentaje despejado del lote por imagen | Alta | S | 3 | Pendiente |
-| HU-09 | Descartar imágenes con poca superficie válida | Alta | S | 3 | Pendiente |
+| HU-07 | Enmascarar nubes y sombras | Alta | L | 3 | Hecha |
+| HU-08 | Porcentaje despejado del lote por imagen | Alta | S | 3 | Hecha |
+| HU-09 | Descartar imágenes con poca superficie válida | Alta | S | 3 | Hecha |
 | HU-10 | Detectar zonas anómalas | Alta | L | 4 | Pendiente |
 | HU-11 | Polígonos y superficie de las zonas | Alta | M | 4 | Pendiente |
 | HU-12 | Tamaño mínimo de zona | Media | S | 4 | Pendiente |
@@ -131,17 +131,36 @@ Como asesor, quiero que las nubes y sus sombras no entren en el análisis, para 
 - CA4: Validación visual contra el RGB en tres fechas: despejada (09/11/2026), nublada (12/10/2026) y parcial (10/09/2026).
 - CA5: Se compara con la máscara SCL (clases 3, 8, 9 y 10) en esas fechas y se documentan las diferencias.
 
+**Cobertura (cerrada 2026-12-23):**
+- CA1: banda y umbral en `tests/test_nubes.py` (CI). Decisión en D20.
+- CA2: `tests/test_nubes_ee.py` (solo local) con fechas despejada, nublada y parcial; caso manual CP-HU09-02 para la transparencia en el mapa.
+- CA3: `tests/test_nubes.py` (CI).
+- CA4: casos manuales CP-HU07-02 a 04.
+- CA5: comparación en `tests/test_comparar_mascaras.py` y `tests/test_nubes.py` (CI); valores reales en `tests/test_comparar_mascaras_ee.py` (solo local) y CP-HU07-01 a 03. Diferencias documentadas en D20.
+- **Solo manual (CP-HU07-02):** que el magenta marque lo tapado y no lo despejado (la mutación del resaltado invertido no fue detectada por tests automáticos).
+- Los casos manuales de la Etapa 3 los ejecutó Claude, por excepción autorizada por Gaston.
+
 ### HU-08 — Porcentaje despejado del lote por imagen
 Como asesor, quiero saber qué parte de mi lote se ve en cada imagen, para elegir las fechas útiles.
 - CA1: La búsqueda de imágenes informa, por imagen, el porcentaje del interior del lote despejado según Cloud Score+, además de la nubosidad de la escena.
 - CA2: Se calcula para todo el listado con un único `getInfo()`.
 - CA3: Validación con fechas reales: 29/11/2026 (escena 10,5 %, lote 0 % despejado) y 22/09/2026 (escena 92,3 %, lote 100 % despejado).
 
+**Cobertura (cerrada 2026-12-23):**
+- CA1: columna, `n/d` y nota en `tests/test_buscar_imagenes.py` (CI).
+- CA2 y CA3: `tests/test_buscar_imagenes_ee.py` (solo local); CA3 también en CP-HU08-01.
+- **Solo manual (CP-HU08-01):** que el comando pida y muestre la columna (la mutación no fue detectada por tests automáticos).
+
 ### HU-09 — Descartar imágenes con poca superficie válida
 Como asesor, quiero que no se analicen imágenes con el lote casi tapado, para no sacar conclusiones de una parte chica del lote.
 - CA1: Si el porcentaje válido del lote es menor al mínimo, el análisis no genera estadísticas ni mapa, e informa el porcentaje.
 - CA2: El mínimo está justificado en el doc 00 (propuesta inicial: 80 %, a confirmar con datos en el paso).
 - CA3: Con una imagen totalmente tapada (12/10/2026), el análisis corta con un mensaje claro.
+
+**Cobertura (cerrada 2026-12-23):**
+- CA1: corte, porcentaje y valor límite en `tests/test_analizar_ndvi.py` (CI); sin archivos con imágenes reales en `tests/test_analizar_ndvi_ee.py` (solo local) y CP-HU09-01 y 02.
+- CA2: mínimo del 80 % justificado en D21.
+- CA3: mensaje en `tests/test_analizar_ndvi.py` (CI); 12/10/2026 real en `tests/test_analizar_ndvi_ee.py` (solo local) y CP-HU09-01. Cubre también lo que había quedado pendiente en HU-05.
 
 ## Etapa 4 — Anomalías
 ### HU-10 — Detectar zonas anómalas
