@@ -32,7 +32,11 @@ def leer_anillo(ruta: Path) -> tuple[dict, list[Coordenada]]:
     if datos.get("type") != "FeatureCollection" or len(features) != 1:
         raise LoteInvalidoError("Se espera un FeatureCollection con exactamente un Feature.")
 
-    geometria = features[0].get("geometry") or {}
+    return features[0].get("properties", {}), anillo_de_geometria(features[0].get("geometry") or {})
+
+
+def anillo_de_geometria(geometria: dict) -> list[Coordenada]:
+    """Valida una geometría GeoJSON y devuelve su anillo exterior."""
     if geometria.get("type") != "Polygon":
         raise LoteInvalidoError(f"Se espera un Polygon, llegó: {geometria.get('type')}.")
     if len(geometria["coordinates"]) != 1:
@@ -40,7 +44,7 @@ def leer_anillo(ruta: Path) -> tuple[dict, list[Coordenada]]:
 
     anillo = [(float(lon), float(lat)) for lon, lat in geometria["coordinates"][0]]
     _validar_anillo(anillo)
-    return features[0].get("properties", {}), anillo
+    return anillo
 
 
 def _validar_anillo(anillo: list[Coordenada]) -> None:

@@ -6,6 +6,7 @@ from collections.abc import Mapping
 import ee
 
 VARIABLE_PROYECTO = "EE_PROJECT"
+VARIABLE_BASE = "DATABASE_URL"
 
 
 class FaltaConfiguracionError(RuntimeError):
@@ -24,6 +25,14 @@ def leer_proyecto(entorno: Mapping[str, str]) -> str:
             f"Falta la variable de entorno {VARIABLE_PROYECTO} con el ID de tu proyecto de Google Cloud."
         )
     return proyecto
+
+
+def leer_url_base(entorno: Mapping[str, str]) -> str:
+    """Devuelve la dirección de la base de datos (postgresql://usuario:clave@servidor:puerto/base)."""
+    url = entorno.get(VARIABLE_BASE, "").strip()
+    if not url:
+        raise FaltaConfiguracionError(f"Falta la variable de entorno {VARIABLE_BASE} con la dirección de la base de datos.")
+    return url
 
 
 def inicializar_ee() -> str:

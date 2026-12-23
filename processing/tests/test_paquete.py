@@ -18,6 +18,8 @@ MODULOS = [
     "satag.ver_serie",
     "satag.diferencia",
     "satag.comparar_fechas",
+    "satag.cola",
+    "satag.worker",
     "satag.mapa",
     "satag.analizar_ndvi",
     "satag.comparar_mascaras",

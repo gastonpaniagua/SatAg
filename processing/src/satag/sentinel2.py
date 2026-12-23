@@ -1,7 +1,7 @@
 """Acceso a la colección Sentinel-2 en Earth Engine."""
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import ee
 
@@ -76,6 +76,12 @@ def imagenes_del_lote(lote: ee.Geometry, desde: date, hasta_exclusiva: date) -> 
         .filterDate(desde.isoformat(), hasta_exclusiva.isoformat())
         .sort("system:time_start")
     )
+
+
+def fechas_con_imagen(lote: ee.Geometry, desde: date, hasta: date) -> list[date]:
+    """Fechas UTC con imagen del lote entre desde y hasta (ambas inclusive), ordenadas y sin repetir."""
+    milisegundos = imagenes_del_lote(lote, desde, fin_exclusivo(hasta)).aggregate_array("system:time_start").getInfo()
+    return sorted({datetime.fromtimestamp(ms / 1000, tz=timezone.utc).date() for ms in milisegundos})
 
 
 def listar_imagenes(

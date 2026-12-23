@@ -30,3 +30,40 @@ def earth_engine():
     from satag.conexion import inicializar_ee
 
     inicializar_ee()
+
+
+CARPETA_MIGRACIONES = Path(__file__).resolve().parents[2] / "backend/src/main/resources/db/migration"
+
+
+@pytest.fixture(scope="session")
+def url_base():
+    """Base PostGIS real y descartable, con el mismo esquema que crea Flyway en el backend."""
+    import psycopg
+    from testcontainers.community.postgres import PostgresContainer
+
+    def version(ruta: Path) -> int:
+        return int(ruta.name.split("__")[0].removeprefix("V"))
+
+    with PostgresContainer("postgis/postgis:17-3.7", driver=None) as contenedor:
+        url = contenedor.get_connection_url()
+        with psycopg.connect(url) as conexion:
+            for migracion in sorted(CARPETA_MIGRACIONES.glob("V*.sql"), key=version):
+                conexion.execute(migracion.read_text(encoding="utf-8"))
+        yield url
+
+
+@pytest.fixture
+def conectar(url_base):
+    """Abre conexiones a una base vacía: cada test arranca sin datos de los demás."""
+    import psycopg
+
+    abiertas = []
+
+    def abrir():
+        abiertas.append(psycopg.connect(url_base, autocommit=True))
+        return abiertas[-1]
+
+    abrir().execute("TRUNCATE usuario CASCADE")
+    yield abrir
+    for conexion in abiertas:
+        conexion.close()
