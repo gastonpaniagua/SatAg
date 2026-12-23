@@ -3,12 +3,22 @@
 Los vértices son (fila, columna) de esquinas de píxel: el píxel (0, 0) va de (0, 0) a (1, 1).
 """
 
+import json
+
 import numpy as np
 import pytest
 
 from satag.anomalias import Zona, agrupar_en_zonas
 from satag.ndvi import Ventana
-from satag.poligonos import a_coordenadas_utm, anillos_de_zona, area_con_signo, medir_zonas, ndvi_medio
+from satag.poligonos import (
+    ZonaMedida,
+    a_coordenadas_utm,
+    anillos_de_zona,
+    area_con_signo,
+    guardar_zonas,
+    medir_zonas,
+    ndvi_medio,
+)
 
 
 def mascara(*filas):
@@ -95,3 +105,27 @@ def test_ca1_ndvi_medio_solo_de_los_pixeles_de_la_zona():
 def test_sin_zonas_no_se_consulta_earth_engine():
     # Sin Earth Engine inicializado, cualquier consulta fallaría.
     assert medir_zonas({"baja": [], "alta": []}, ndvi=None) == []
+
+
+def test_ca1_geojson_con_poligono_superficie_ndvi_y_datos_del_analisis(tmp_path):
+    exterior = [(-63.4, -32.5), (-63.3, -32.5), (-63.3, -32.4), (-63.4, -32.5)]
+    hueco = [(-63.35, -32.48), (-63.34, -32.47), (-63.33, -32.48), (-63.35, -32.48)]
+    zonas = [ZonaMedida("baja", [exterior, hueco], 8.3214, 0.56219), ZonaMedida("alta", [exterior], 1.2821, 0.8231)]
+    ruta = tmp_path / "sub" / "zonas.geojson"
+
+    guardar_zonas(zonas, {"id_imagen": "IMG", "aviso": "no diagnostica la causa"}, ruta)
+
+    contenido = json.loads(ruta.read_text(encoding="utf-8"))
+    assert contenido["type"] == "FeatureCollection"
+    assert (contenido["id_imagen"], contenido["aviso"]) == ("IMG", "no diagnostica la causa")
+    primera, segunda = contenido["features"]
+    assert primera["properties"] == {"numero": 1, "tipo": "baja", "superficie_ha": 8.32, "ndvi_medio": 0.562}
+    assert segunda["properties"]["numero"] == 2
+    assert primera["geometry"]["type"] == "Polygon"
+    assert primera["geometry"]["coordinates"] == [[list(p) for p in exterior], [list(p) for p in hueco]]
+
+
+def test_sin_zonas_el_geojson_es_una_coleccion_vacia(tmp_path):
+    ruta = tmp_path / "zonas.geojson"
+    guardar_zonas([], {}, ruta)
+    assert json.loads(ruta.read_text(encoding="utf-8")) == {"type": "FeatureCollection", "features": []}

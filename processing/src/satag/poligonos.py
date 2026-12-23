@@ -4,8 +4,10 @@ El contorno y el NDVI medio se calculan localmente; Earth Engine solo pasa las c
 latitud/longitud y mide la superficie geodésica (D5).
 """
 
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import ee
 import numpy as np
@@ -135,3 +137,37 @@ def medir_zonas(zonas_por_tipo: Mapping[str, Sequence[Zona]], ndvi: NdviLote) ->
 
 def ndvi_medio(zona: Zona, valores: np.ndarray) -> float:
     return float(valores[zona.pixeles].astype(np.float64).mean())
+
+
+def zonas_a_geojson(zonas: Sequence[ZonaMedida], datos_analisis: Mapping[str, object]) -> dict:
+    """FeatureCollection con una zona por elemento, lista para Leaflet.
+
+    'datos_analisis' (imagen, mediana, aviso, ...) va en el nivel superior: GeoJSON admite campos propios ahí.
+    Las coordenadas llevan 7 decimales (alrededor de 1 cm).
+    """
+    return {
+        "type": "FeatureCollection",
+        **datos_analisis,
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {
+                    "numero": numero,
+                    "tipo": z.tipo,
+                    "superficie_ha": round(z.superficie_ha, 2),
+                    "ndvi_medio": round(z.ndvi_medio, 3),
+                },
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[round(lon, 7), round(lat, 7)] for lon, lat in anillo] for anillo in z.anillos],
+                },
+            }
+            for numero, z in enumerate(zonas, start=1)
+        ],
+    }
+
+
+def guardar_zonas(zonas: Sequence[ZonaMedida], datos_analisis: Mapping[str, object], ruta: Path) -> None:
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    contenido = zonas_a_geojson(zonas, datos_analisis)
+    ruta.write_text(json.dumps(contenido, ensure_ascii=False, indent=2), encoding="utf-8")

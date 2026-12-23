@@ -49,7 +49,5 @@ Lo que queda fuera está en la tabla "Para después" del doc 05.
 | D23 | Una zona anómala es un grupo de píxeles del mismo tipo (bajo o alto) que **comparten un lado**, de **al menos 0,20 ha** (20 píxeles). Los grupos menores se descartan. | Medido el 2026-12-23 en 9 combinaciones de lote y fecha: sin mínimo hay 116 zonas, casi todas píxeles sueltos en los bordes; con 0,20 ha quedan 17, y se conservan las que se repiten entre fechas. Unir solo por los lados hace que cada zona sea un único polígono válido. 0,20 ha es un punto de partida a revisar con más lotes: no hay un valor oficial. | 0,10 ha (22 zonas: entran restos de borde); 0,30 ha (15: pierde el 05/10 una zona que se repite en otras fechas); 0,50 ha (8: pierde la zona de 0,43 ha del vecino). Unir también por las esquinas (polígonos que se tocan en un punto). |
 
 ## Limitaciones conocidas
-- El buffer interior de 10 m todavía no se aplica a los cálculos (se resuelve en la Etapa 2).
 - El validador acepta solo lotes dentro de Córdoba y no detecta lados superpuestos en línea recta.
-- La nubosidad que se informa hoy es la de toda la escena, no la del lote (se resuelve en la Etapa 3).
 - La máscara de nubes no es perfecta: el 05/10/2026 quedan sombras tenues sin enmascarar y una franja de 0,46 ha con NDVI más alto que no aparece el 25/09 ni el 01/11 (probable artefacto de la imagen). Pueden dar falsas anomalías: conviene confirmar una zona con otra fecha.

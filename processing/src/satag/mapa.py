@@ -7,6 +7,7 @@ Se evitan paletas arcoíris o rojo-verde, que las personas daltónicas no distin
 
 import json
 import math
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -15,12 +16,17 @@ import matplotlib
 import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.image import imsave
+from matplotlib.lines import Line2D
+from matplotlib.patheffects import withStroke
 
 from satag.ndvi import Ventana
 
 NDVI_MIN, NDVI_MAX = 0.0, 1.0  # valores fuera del rango se pintan con el color del extremo
 PALETA = "Greens"
 ATRIBUCION = "Contiene datos modificados de Copernicus Sentinel 2026"
+# Contorno de las zonas anómalas: (color, trazo, texto). Naranja y azul se distinguen con daltonismo,
+# y además cambia el trazo: el tipo no depende solo del color.
+ESTILO_ZONA = {"baja": ("#d94801", "-", "NDVI bajo"), "alta": ("#08306b", "--", "NDVI alto")}
 METROS_POR_GRADO_LAT = 110_574  # aproximación válida para distancias de pocos metros
 METROS_POR_GRADO_LON_ECUADOR = 111_320
 
@@ -40,6 +46,14 @@ class LimitesGeo:
     desvio_max_m: float
 
 
+@dataclass(frozen=True)
+class Contorno:
+    """Contorno de una zona anómala en vértices (fila, columna) de píxel: el exterior y sus huecos."""
+
+    tipo: str  # clave de ESTILO_ZONA
+    anillos: list[list[tuple[int, int]]]
+
+
 def colorear(valores: np.ndarray) -> np.ndarray:
     """Convierte el NDVI en una imagen RGBA (uint8). NaN = transparente (fuera del lote o sin dato)."""
     paleta = matplotlib.colormaps[PALETA]
@@ -56,8 +70,33 @@ def guardar_overlay(valores: np.ndarray, ruta: Path) -> None:
     imsave(ruta, colorear(valores))
 
 
-def guardar_mapa_con_leyenda(valores: np.ndarray, ruta: Path, titulo: str, subtitulo: str) -> None:
-    """PNG para leer: el mapa con su barra de colores (leyenda), título y atribución.
+def dibujar_contornos(ejes, contornos: Sequence[Contorno]) -> None:
+    """Dibuja cada zona con su número (1, 2, ...), en el mismo orden que la consola y el GeoJSON."""
+    for numero, contorno in enumerate(contornos, start=1):
+        color, trazo, _ = ESTILO_ZONA[contorno.tipo]
+        for anillo in contorno.anillos:
+            # imshow centra el píxel (0, 0) en el punto (0, 0): su esquina está medio píxel antes.
+            ejes.plot([c - 0.5 for _, c in anillo], [f - 0.5 for f, _ in anillo], color=color, linestyle=trazo, linewidth=1.3)
+        exterior = contorno.anillos[0]
+        ejes.annotate(
+            str(numero),
+            xy=(max(c for _, c in exterior) - 0.5, min(f for f, _ in exterior) - 0.5),
+            xytext=(3, 0), textcoords="offset points", va="top", fontsize=9, fontweight="bold", color=color,
+            path_effects=[withStroke(linewidth=2.5, foreground="white")],
+        )
+    tipos = [t for t in ESTILO_ZONA if any(c.tipo == t for c in contornos)]
+    if tipos:
+        muestras = [Line2D([], [], color=ESTILO_ZONA[t][0], linestyle=ESTILO_ZONA[t][1], label=ESTILO_ZONA[t][2]) for t in tipos]
+        ejes.legend(
+            handles=muestras, title="Respecto de la mediana del lote", title_fontsize=8, fontsize=8,
+            loc="upper center", bbox_to_anchor=(0.5, 0), ncols=len(tipos), frameon=False,
+        )
+
+
+def guardar_mapa_con_leyenda(
+    valores: np.ndarray, ruta: Path, titulo: str, subtitulo: str, contornos: Sequence[Contorno] = ()
+) -> None:
+    """PNG para leer: el mapa con su barra de colores (leyenda), título, atribución y zonas anómalas.
 
     Usa Figure directamente (sin pyplot): no abre ventanas y funciona en la CI, sin pantalla.
     """
@@ -68,6 +107,7 @@ def guardar_mapa_con_leyenda(valores: np.ndarray, ruta: Path, titulo: str, subti
     imagen = ejes.imshow(valores, cmap=paleta, vmin=NDVI_MIN, vmax=NDVI_MAX, interpolation="nearest")
     ejes.set_axis_off()
     ejes.set_title(f"{titulo}\n{subtitulo}", fontsize=10, color="#222222")
+    dibujar_contornos(ejes, contornos)
     barra = figura.colorbar(imagen, ax=ejes, fraction=0.04, pad=0.03)
     barra.set_label("NDVI", color="#444444")
     barra.ax.tick_params(colors="#444444", labelsize=8)

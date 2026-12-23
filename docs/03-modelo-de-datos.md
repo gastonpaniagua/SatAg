@@ -81,7 +81,7 @@ Es el modelo previsto: las migraciones se escriben en la Etapa 6 y pueden ajusta
 | id | bigint PK | |
 | analisis_id | bigint FK → analisis | |
 | tipo | text | CHECK: `baja`, `alta` |
-| geom | geometry(MultiPolygon, 4326) | Índice GIST |
+| geom | geometry(Polygon, 4326) | Una zona es un único polígono (D23), con sus huecos; índice GIST |
 | superficie_ha | numeric | |
 | ndvi_media | numeric | |
 

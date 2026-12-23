@@ -6,14 +6,17 @@ import struct
 import matplotlib
 import numpy as np
 import pytest
+from matplotlib.figure import Figure
 from matplotlib.image import imread
 
 from satag.mapa import (
     NDVI_MAX,
     NDVI_MIN,
     PALETA,
+    Contorno,
     LimitesGeo,
     colorear,
+    dibujar_contornos,
     envolvente_y_desvio,
     guardar_limites,
     guardar_mapa_con_leyenda,
@@ -89,6 +92,49 @@ def test_ca1_mapa_con_leyenda_es_un_png(tmp_path):
     assert contenido.startswith(FIRMA_PNG)
     ancho, alto = struct.unpack(">II", contenido[16:24])
     assert ancho > 300 and alto > 300  # figura completa, no 2 x 2 píxeles
+
+
+# --- HU-10: contorno de las zonas anómalas ----------------------------------------------
+
+def dibujar(contornos):
+    ejes = Figure().add_subplot()
+    dibujar_contornos(ejes, contornos)
+    return ejes
+
+
+CUADRADO = [(2, 1), (2, 2), (1, 2), (1, 1), (2, 1)]  # borde del píxel (fila 1, columna 1)
+
+
+def test_hu10_el_contorno_rodea_al_pixel_y_no_a_su_centro():
+    rectangulo = [(2, 1), (2, 4), (1, 4), (1, 1), (2, 1)]  # fila 1, columnas 1 a 3
+
+    (linea,) = dibujar([Contorno("baja", [rectangulo])]).lines
+
+    # imshow dibuja la columna 1 entre 0,5 y 1,5, y la fila 1 igual.
+    assert list(linea.get_xdata()) == [0.5, 3.5, 3.5, 0.5, 0.5]
+    assert list(linea.get_ydata()) == [1.5, 1.5, 0.5, 0.5, 1.5]
+
+
+def test_hu10_ca2_bajo_y_alto_se_distinguen_por_color_y_por_trazo_y_estan_en_la_leyenda():
+    ejes = dibujar([Contorno("baja", [CUADRADO]), Contorno("alta", [CUADRADO])])
+
+    baja, alta = ejes.lines
+    assert baja.get_color() != alta.get_color()
+    assert baja.get_linestyle() != alta.get_linestyle()
+    assert [t.get_text() for t in ejes.get_legend().get_texts()] == ["NDVI bajo", "NDVI alto"]
+    assert [t.get_text() for t in ejes.texts] == ["1", "2"]
+
+
+def test_hu10_se_dibujan_los_huecos_y_la_leyenda_solo_tiene_lo_que_hay():
+    ejes = dibujar([Contorno("alta", [CUADRADO, CUADRADO])])
+
+    assert len(ejes.lines) == 2
+    assert [t.get_text() for t in ejes.get_legend().get_texts()] == ["NDVI alto"]
+
+
+def test_hu10_sin_zonas_el_mapa_no_cambia():
+    ejes = dibujar([])
+    assert not ejes.lines and not ejes.texts and ejes.get_legend() is None
 
 
 # --- CA4: límites geográficos para imageOverlay -----------------------------------------

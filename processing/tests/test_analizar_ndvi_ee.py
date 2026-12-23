@@ -14,7 +14,7 @@ pytestmark = pytest.mark.ee
 FIRMA_PNG = b"\x89PNG\r\n\x1a\n"
 
 
-def test_analisis_completo_del_lote_real_genera_los_tres_archivos(earth_engine, tmp_path):
+def test_analisis_completo_del_lote_real_genera_los_cuatro_archivos(earth_engine, tmp_path):
     fecha = date(2026, 11, 9)
 
     resumen = analizar(CARPETA_DATA / "lote-arroyo-cabral-01.geojson", fecha, tmp_path)
@@ -26,6 +26,14 @@ def test_analisis_completo_del_lote_real_genera_los_tres_archivos(earth_engine, 
     assert limites["desvio_max_m"] < 5
     assert "20261109T140751_20261109T142026_T20HMK" in resumen
     assert "válidos: 8361 (100.0 %)" in resumen
+
+    # Etapa 4: las dos zonas altas junto al casco, iguales en la consola y en el GeoJSON.
+    assert "Zonas anómalas: 2 " in resumen
+    geojson = json.loads(rutas.zonas.read_text(encoding="utf-8"))
+    propiedades = [f["properties"] for f in geojson["features"]]
+    assert [(p["numero"], p["tipo"], p["superficie_ha"]) for p in propiedades] == [(1, "alta", 0.74), (2, "alta", 0.38)]
+    assert geojson["id_imagen"] == "20261109T140751_20261109T142026_T20HMK"
+    assert "no diagnostica" in geojson["aviso"]
 
 
 def test_fecha_sin_imagen_no_genera_archivos(earth_engine, tmp_path):
@@ -52,4 +60,4 @@ def test_hu09_imagen_con_poca_superficie_valida_no_genera_archivos(earth_engine,
 def test_hu09_imagen_por_encima_del_minimo_se_analiza_sin_contar_lo_nublado(earth_engine, tmp_path):
     resumen = analizar(CARPETA_DATA / "lote-arroyo-cabral-01.geojson", date(2026, 10, 5), tmp_path)
     assert "válidos: 7421 (88.8 %)" in resumen
-    assert len(list(tmp_path.iterdir())) == 3
+    assert len(list(tmp_path.iterdir())) == 4
