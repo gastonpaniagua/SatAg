@@ -116,7 +116,7 @@ def test_hu09_ca1_apenas_por_debajo_del_minimo_corta():
 
 
 def test_hu09_ca2_el_minimo_es_80():
-    from satag.analizar_ndvi import MINIMO_VALIDO_PCT
+    from satag.estadisticas import MINIMO_VALIDO_PCT
 
     assert MINIMO_VALIDO_PCT == 80.0
 

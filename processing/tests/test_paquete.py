@@ -13,6 +13,7 @@ MODULOS = [
     "satag.estadisticas",
     "satag.anomalias",
     "satag.poligonos",
+    "satag.serie",
     "satag.mapa",
     "satag.analizar_ndvi",
     "satag.comparar_mascaras",

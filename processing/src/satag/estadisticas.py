@@ -6,6 +6,10 @@ import numpy as np
 
 PERCENTILES = (10, 50, 90)
 
+# Mínimo de superficie del lote sin nubes ni sombras para analizar una imagen (HU-09, D21).
+# Con menos, las estadísticas describen solo una parte del lote y las zonas tapadas no se pueden comparar.
+MINIMO_VALIDO_PCT = 80.0
+
 
 @dataclass(frozen=True)
 class EstadisticasNdvi:

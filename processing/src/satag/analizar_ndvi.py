@@ -19,7 +19,7 @@ from pathlib import Path
 
 from satag.anomalias import MINIMO_ZONA_PIXELES, AnomaliasNdvi, agrupar_en_zonas, detectar_anomalias
 from satag.conexion import FaltaConfiguracionError, inicializar_ee
-from satag.estadisticas import EstadisticasNdvi, calcular_estadisticas
+from satag.estadisticas import MINIMO_VALIDO_PCT, EstadisticasNdvi, calcular_estadisticas
 from satag.lotes import M2_POR_HA, LoteInvalidoError, a_geometria_ee, leer_anillo
 from satag.mapa import ESTILO_ZONA, Contorno, guardar_limites, guardar_mapa_con_leyenda, guardar_overlay, limites_geograficos
 from satag.ndvi import NdviLote, ndvi_del_lote
@@ -33,11 +33,6 @@ AVISO_NDVI = (
     "El NDVI muestra diferencias en la vegetación; no diagnostica su causa "
     "(enfermedad, plaga, nutrientes, agua u otra)."
 )
-
-
-# Mínimo de superficie del lote sin nubes ni sombras para analizar una imagen (HU-09, D21).
-# Con menos, las estadísticas describen solo una parte del lote y las zonas tapadas no se pueden comparar.
-MINIMO_VALIDO_PCT = 80.0
 
 
 class SuperficieInsuficienteError(RuntimeError):
