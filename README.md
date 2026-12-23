@@ -8,7 +8,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 
 ## Estado actual
 
-✅ **Etapa 4 cerrada:** detección de zonas con NDVI bajo o alto respecto de la mediana del lote, con su polígono, superficie y NDVI medio, en la consola, en el mapa y en un GeoJSON.
+✅ **Etapa 5 cerrada:** evolución del NDVI medio del lote (gráfico y CSV) y mapa de diferencias entre dos fechas. Con esto queda completo el análisis en Python; sigue el backend.
 
 | Funcionalidad | Estado |
 |---|---|
@@ -19,7 +19,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 | Cálculo de NDVI | Hecha (sin nubes ni sombras) |
 | Filtrado de nubes y sombras | Hecha (Cloud Score+) |
 | Detección de anomalías | Hecha (zonas de NDVI bajo y alto; no indica la causa) |
-| Análisis temporal | Pendiente |
+| Análisis temporal | Hecha (serie del NDVI medio y mapa de diferencias) |
 | Mapa interactivo | Pendiente |
 | Backend (Spring Boot + PostGIS) | Pendiente |
 | Frontend (React + Leaflet) | Pendiente |
@@ -28,6 +28,8 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 ![Lote Arroyo Cabral 01, Sentinel-2C, 9/11/2026](docs/img/arroyo-cabral-01_2026-11-09_rgb.png)
 
 ![Zonas anómalas en el lote vecino, 2/9/2026](docs/img/arroyo-cabral-vecino-norte_2026-09-02_ndvi.png)
+
+![Serie temporal del NDVI medio, septiembre a noviembre de 2026](docs/img/arroyo-cabral-01_2026-09-01_2026-11-30_serie.png)
 
 ## Estructura del repositorio
 
@@ -67,6 +69,8 @@ Desde `processing`, con el entorno activado:
 | `python -m satag.ver_imagen ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09` | Genera la imagen en color real del lote en `processing/output/` (`--mascara cloud-score` o `scl` resalta en magenta las nubes y sombras) |
 | `python -m satag.comparar_mascaras ../data/lote-arroyo-cabral-01.geojson --fechas 2026-09-10 2026-10-15` | Compara las máscaras Cloud Score+ y SCL dentro del lote |
 | `python -m satag.analizar_ndvi ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09` | Calcula el NDVI del lote sin nubes ni sombras (requiere al menos el 80 % despejado): estadísticas en consola, zonas anómalas, mapa con leyenda, overlay, límites y GeoJSON de zonas para Leaflet en `processing/output/` |
+| `python -m satag.ver_serie ../data/lote-arroyo-cabral-01.geojson` | Muestra la evolución del NDVI medio en los últimos 90 días (`--desde` / `--hasta` para cambiar el rango), con gráfico y CSV en `processing/output/` |
+| `python -m satag.comparar_fechas ../data/lote-arroyo-cabral-01.geojson --inicial 2026-09-02 --final 2026-10-05` | Compara el NDVI entre dos fechas y genera el mapa de diferencias en `processing/output/` |
 
 ## Tests
 

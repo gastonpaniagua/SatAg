@@ -244,3 +244,45 @@ Formato: **CP-HUxx-nn** · Cubre · Precondiciones · Pasos · Resultado esperad
 - **Esperado:** "Zonas anómalas: 1", NDVI alto, 0,26 ha, NDVI medio 0,552. Sin el mínimo aparecería también una zona baja de 0,11 ha junto al casco, que no debe figurar.
 - **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
 - **Estado:** Pasó · **Fecha:** 2026-12-23
+
+## Etapa 5
+
+**Precondiciones comunes:** las mismas de la Etapa 0.
+
+### CP-HU13-01 — Tabla y CSV de la serie
+- **Cubre:** HU-13 CA1.
+- **Pasos:** `python -m satag.ver_serie ..\data\lote-arroyo-cabral-01.geojson --desde 2026-09-01 --hasta 2026-11-30`
+- **Esperado:**
+  - "23 imágenes | útiles: 9".
+  - La tabla muestra solo las 9 útiles: de 0,841 el 02/09 a 0,183 el 09/11. No figura el 10/09 (51,8 % despejado).
+  - El CSV tiene las 23 imágenes, con `utilizada` en `si` para 9 y en `no` para 14.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+### CP-HU13-02 — Gráfico de la serie
+- **Cubre:** HU-13 CA1. Es el único control de las marcas de imágenes descartadas.
+- **Precondición:** haber ejecutado CP-HU13-01.
+- **Pasos:** abrir `output\arroyo-cabral-01_2026-09-01_2026-11-30_serie.png`.
+- **Esperado:**
+  - Escala vertical de 0 a 1 y 9 puntos unidos por una línea: baja en septiembre y queda cerca de 0,2 desde octubre.
+  - 14 marcas grises sobre el eje de fechas, una por cada imagen descartada, con su leyenda.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): 9 puntos y 14 marcas, que suman las 23 imágenes.
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+### CP-HU14-01 — Mapa de diferencias
+- **Cubre:** HU-14 CA1.
+- **Pasos:** `python -m satag.comparar_fechas ..\data\lote-arroyo-cabral-01.geojson --inicial 2026-09-02 --final 2026-10-05` y abrir el PNG generado.
+- **Esperado:**
+  - Consola: 7421 de 8361 píxeles con dato en las dos fechas (88,8 %); NDVI medio 0,842 → 0,194; cambio medio -0,648.
+  - Mapa: lote casi todo marrón (bajó); en gris, las nubes y sombras del 05/10; casi sin cambio junto al casco, al noroeste. Escala de -0,8 a 0,8.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston). La franja más clara del este es el probable artefacto de sombra del 05/10, ya anotado como limitación.
+- **Estado:** Pasó · **Fecha:** 2026-12-23
+
+### CP-HU14-02 — Fechas que no se pueden comparar
+- **Cubre:** HU-14 CA1 (fechas válidas).
+- **Pasos:**
+  1. `python -m satag.comparar_fechas ..\data\lote-arroyo-cabral-01.geojson --inicial 2026-09-02 --final 2026-09-10`
+  2. `python -m satag.comparar_fechas ..\data\lote-arroyo-cabral-01.geojson --inicial 2026-10-05 --final 2026-09-02`
+- **Esperado:** (1) avisa que el 10/09 tiene 51,8 % despejado y que el mínimo es 80 %; (2) avisa que la fecha inicial tiene que ser anterior a la final. Ninguno genera archivos.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston); los dos terminan con código de salida 1.
+- **Estado:** Pasó · **Fecha:** 2026-12-23

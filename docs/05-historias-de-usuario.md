@@ -18,8 +18,8 @@ Los criterios de las etapas 3 en adelante se refinan al arrancar cada etapa.
 | HU-10 | Detectar zonas anómalas | Alta | L | 4 | Hecha |
 | HU-11 | Polígonos y superficie de las zonas | Alta | M | 4 | Hecha |
 | HU-12 | Tamaño mínimo de zona | Media | S | 4 | Hecha |
-| HU-13 | Serie temporal del NDVI | Alta | M | 5 | Pendiente |
-| HU-14 | Mapa de diferencias entre dos fechas | Media | M | 5 | Pendiente |
+| HU-13 | Serie temporal del NDVI | Alta | M | 5 | Hecha |
+| HU-14 | Mapa de diferencias entre dos fechas | Media | M | 5 | Hecha |
 | HU-15 | Registro e inicio de sesión | Alta | M | 6 | Pendiente |
 | HU-16 | Gestionar establecimientos | Alta | S | 6 | Pendiente |
 | HU-17 | Gestionar lotes con su polígono | Alta | M | 6 | Pendiente |
@@ -189,8 +189,15 @@ Como asesor, quiero que no se analicen imágenes con el lote casi tapado, para n
 ## Etapa 5 — Análisis temporal
 ### HU-13 — Serie temporal del NDVI
 - CA1: Muestra el NDVI medio del lote por fecha, solo con imágenes válidas.
+
+**Cobertura (cerrada 2026-12-23):**
+- CA1: selección de imágenes válidas, tabla y CSV en `tests/test_serie.py` y `tests/test_ver_serie.py` (CI); valores reales en `tests/test_serie_ee.py` y `tests/test_ver_serie_ee.py` (solo local), CP-HU13-01 y CP-HU13-02. Las marcas de imágenes descartadas en el gráfico se controlan solo en CP-HU13-02. Cálculo en Earth Engine: D24.
+
 ### HU-14 — Mapa de diferencias entre dos fechas
 - CA1: Genera un mapa de la diferencia de NDVI entre dos fechas válidas, con una escala divergente.
+
+**Cobertura (cerrada 2026-12-23):**
+- CA1: resta, fechas válidas, superficie en común y colores en `tests/test_diferencia.py`, `tests/test_comparar_fechas.py` y `tests/test_mapa.py` (CI); datos reales en `tests/test_diferencia_ee.py` y `tests/test_comparar_fechas_ee.py` (solo local), CP-HU14-01 y CP-HU14-02. Escala justificada en D25.
 
 ## Etapa 6 — Backend
 ### HU-15 — Registro e inicio de sesión
