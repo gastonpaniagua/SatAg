@@ -17,6 +17,7 @@ MODULOS = [
     "satag.grafico",
     "satag.ver_serie",
     "satag.diferencia",
+    "satag.comparar_fechas",
     "satag.mapa",
     "satag.analizar_ndvi",
     "satag.comparar_mascaras",

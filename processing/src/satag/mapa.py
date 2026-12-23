@@ -14,15 +14,23 @@ from pathlib import Path
 import ee
 import matplotlib
 import numpy as np
+from matplotlib.cm import ScalarMappable
+from matplotlib.colors import Normalize, to_rgba
 from matplotlib.figure import Figure
 from matplotlib.image import imsave
 from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 from matplotlib.patheffects import withStroke
 
 from satag.ndvi import Ventana
 
 NDVI_MIN, NDVI_MAX = 0.0, 1.0  # valores fuera del rango se pintan con el color del extremo
 PALETA = "Greens"
+# Mapa de diferencias (HU-14): escala fija y simétrica, con el gris muy claro en "sin cambio".
+# Marrón = bajó, verde azulado = subió: un par que se distingue con daltonismo.
+DIFERENCIA_MAX = 0.8
+PALETA_DIFERENCIA = "BrBG"
+COLOR_SIN_DATO = "#8c8c8c"  # dentro del lote pero tapado: en blanco parecería "sin cambio"
 ATRIBUCION = "Contiene datos modificados de Copernicus Sentinel 2026"
 # Contorno de las zonas anómalas: (color, trazo, texto). Naranja y azul se distinguen con daltonismo,
 # y además cambia el trazo: el tipo no depende solo del color.
@@ -111,6 +119,37 @@ def guardar_mapa_con_leyenda(
     barra = figura.colorbar(imagen, ax=ejes, fraction=0.04, pad=0.03)
     barra.set_label("NDVI", color="#444444")
     barra.ax.tick_params(colors="#444444", labelsize=8)
+    figura.text(0.01, 0.01, f"{ATRIBUCION} · píxel de 10 m", fontsize=7, color="#666666")
+
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    figura.savefig(ruta, bbox_inches="tight")
+
+
+def colorear_diferencia(valores: np.ndarray, dentro: np.ndarray) -> np.ndarray:
+    """Convierte la diferencia en una imagen RGBA (uint8): gris si falta el dato, transparente fuera del lote."""
+    normalizado = (valores + DIFERENCIA_MAX) / (2 * DIFERENCIA_MAX)  # -0,8 → 0; sin cambio → 0,5; 0,8 → 1
+    rgba = matplotlib.colormaps[PALETA_DIFERENCIA](np.nan_to_num(normalizado, nan=0.5), bytes=True)
+    rgba[np.isnan(valores)] = np.round(np.array(to_rgba(COLOR_SIN_DATO)) * 255)
+    rgba[~dentro.astype(bool)] = 0
+    return rgba
+
+
+def guardar_mapa_diferencia(
+    valores: np.ndarray, dentro: np.ndarray, ruta: Path, titulo: str, subtitulo: str
+) -> None:
+    """PNG para leer: cuánto cambió el NDVI de cada píxel entre dos fechas."""
+    figura = Figure(figsize=(7, 6), dpi=120, facecolor="white")
+    ejes = figura.add_subplot()
+    ejes.imshow(colorear_diferencia(valores, dentro), interpolation="nearest")
+    ejes.set_axis_off()
+    ejes.set_title(f"{titulo}\n{subtitulo}", fontsize=10, color="#222222")
+    escala = ScalarMappable(Normalize(-DIFERENCIA_MAX, DIFERENCIA_MAX), PALETA_DIFERENCIA)
+    barra = figura.colorbar(escala, ax=ejes, fraction=0.04, pad=0.03)
+    barra.set_label("Cambio de NDVI (negativo: bajó · positivo: subió)", color="#444444", fontsize=8)
+    barra.ax.tick_params(colors="#444444", labelsize=8)
+    if np.isnan(valores[dentro.astype(bool)]).any():
+        ejes.legend(handles=[Patch(color=COLOR_SIN_DATO, label="Sin dato en alguna de las fechas (nubes o sombras)")],
+                    loc="upper center", bbox_to_anchor=(0.5, 0), frameon=False, fontsize=8)
     figura.text(0.01, 0.01, f"{ATRIBUCION} · píxel de 10 m", fontsize=7, color="#666666")
 
     ruta.parent.mkdir(parents=True, exist_ok=True)

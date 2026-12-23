@@ -10,15 +10,18 @@ from matplotlib.figure import Figure
 from matplotlib.image import imread
 
 from satag.mapa import (
+    DIFERENCIA_MAX,
     NDVI_MAX,
     NDVI_MIN,
     PALETA,
     Contorno,
     LimitesGeo,
     colorear,
+    colorear_diferencia,
     dibujar_contornos,
     envolvente_y_desvio,
     guardar_limites,
+    guardar_mapa_diferencia,
     guardar_mapa_con_leyenda,
     guardar_overlay,
 )
@@ -135,6 +138,50 @@ def test_hu10_se_dibujan_los_huecos_y_la_leyenda_solo_tiene_lo_que_hay():
 def test_hu10_sin_zonas_el_mapa_no_cambia():
     ejes = dibujar([])
     assert not ejes.lines and not ejes.texts and ejes.get_legend() is None
+
+
+# --- HU-14: mapa de diferencias --------------------------------------------------------
+
+def color_diferencia(*valores):
+    matriz = np.array([valores], dtype=np.float32)
+    return colorear_diferencia(matriz, np.ones(matriz.shape, dtype=bool))[0].astype(int)
+
+
+def test_hu14_escala_divergente_bajo_marron_subio_verde_azulado_y_sin_cambio_neutro():
+    bajo, igual, subio = color_diferencia(-0.8, 0.0, 0.8)
+
+    assert bajo[0] > bajo[2]  # más rojo que azul: marrón
+    assert subio[2] > subio[0]  # más azul que rojo: verde azulado
+    assert max(igual[:3]) - min(igual[:3]) <= 5  # sin tono
+    assert luminancia(igual) > luminancia(bajo) and luminancia(igual) > luminancia(subio)
+
+
+def test_hu14_la_escala_es_fija_y_lo_que_se_pasa_toma_el_color_del_extremo():
+    assert DIFERENCIA_MAX == 0.8
+    solo, acompanado = color_diferencia(0.2), color_diferencia(0.2, -0.7)
+    assert solo[0].tolist() == acompanado[0].tolist()
+    colores = color_diferencia(0.8, 1.5, -0.8, -1.5)
+    assert colores[0].tolist() == colores[1].tolist() and colores[2].tolist() == colores[3].tolist()
+
+
+def test_hu14_sin_dato_es_gris_opaco_y_fuera_del_lote_transparente():
+    valores = np.array([[0.0, NAN, NAN]], dtype=np.float32)
+    dentro = np.array([[1, 1, 0]], dtype=bool)
+
+    sin_cambio, sin_dato, afuera = colorear_diferencia(valores, dentro)[0]
+
+    assert sin_dato.tolist() == [140, 140, 140, 255]
+    assert sin_dato.tolist() != sin_cambio.tolist()
+    assert afuera[3] == 0
+
+
+def test_hu14_el_mapa_de_diferencias_es_un_png(tmp_path):
+    ruta = tmp_path / "sub" / "diferencia.png"
+    valores = np.array([[0.1, NAN], [-0.4, 0.3]], dtype=np.float32)
+
+    guardar_mapa_diferencia(valores, np.ones((2, 2), dtype=bool), ruta, "Lote X", "02/09 a 22/09")
+
+    assert ruta.read_bytes().startswith(FIRMA_PNG)
 
 
 # --- CA4: límites geográficos para imageOverlay -----------------------------------------
