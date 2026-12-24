@@ -18,6 +18,7 @@ MODULOS = [
     "satag.ver_serie",
     "satag.diferencia",
     "satag.comparar_fechas",
+    "satag.analisis",
     "satag.cola",
     "satag.worker",
     "satag.mapa",

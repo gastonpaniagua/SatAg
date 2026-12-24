@@ -17,14 +17,15 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from satag.anomalias import MINIMO_ZONA_PIXELES, AnomaliasNdvi, agrupar_en_zonas, detectar_anomalias
+from satag.analisis import SuperficieInsuficienteError, analizar_imagen
+from satag.anomalias import MINIMO_ZONA_PIXELES, AnomaliasNdvi
 from satag.conexion import FaltaConfiguracionError, inicializar_ee
-from satag.estadisticas import MINIMO_VALIDO_PCT, EstadisticasNdvi, calcular_estadisticas
-from satag.lotes import M2_POR_HA, LoteInvalidoError, a_geometria_ee, leer_anillo
-from satag.mapa import ESTILO_ZONA, Contorno, guardar_limites, guardar_mapa_con_leyenda, guardar_overlay, limites_geograficos
-from satag.ndvi import NdviLote, ndvi_del_lote
+from satag.estadisticas import EstadisticasNdvi
+from satag.lotes import M2_POR_HA, LoteInvalidoError, leer_anillo
+from satag.mapa import ESTILO_ZONA, Contorno, guardar_limites, guardar_mapa_con_leyenda, guardar_overlay
+from satag.ndvi import NdviLote
 from satag.nubes import SinCloudScoreError
-from satag.poligonos import ZonaMedida, anillos_de_zona, guardar_zonas, medir_zonas
+from satag.poligonos import ZonaMedida, anillos_de_zona, guardar_zonas
 from satag.sentinel2 import SinImagenError
 
 # Este archivo está en processing/src/satag/: parents[2] es la carpeta processing.
@@ -33,10 +34,6 @@ AVISO_NDVI = (
     "El NDVI muestra diferencias en la vegetación; no diagnostica su causa "
     "(enfermedad, plaga, nutrientes, agua u otra)."
 )
-
-
-class SuperficieInsuficienteError(RuntimeError):
-    """La imagen tiene menos superficie válida del lote que el mínimo (por ejemplo, por nubes)."""
 
 
 @dataclass(frozen=True)
@@ -55,18 +52,6 @@ def rutas_de_salida(carpeta: Path, id_lote: str, fecha: date) -> RutasSalida:
         limites=carpeta / f"{base}_overlay.json",
         zonas=carpeta / f"{base}_zonas.geojson",
     )
-
-
-def verificar_superficie_valida(
-    estadisticas: EstadisticasNdvi, fecha: date, minimo_pct: float = MINIMO_VALIDO_PCT
-) -> None:
-    """Corta el análisis si la parte válida del lote es menor al mínimo, e informa el porcentaje."""
-    # Un lote totalmente tapado da 0 %, que siempre queda por debajo del mínimo: no necesita caso aparte.
-    if estadisticas.porcentaje_valido < minimo_pct:
-        raise SuperficieInsuficienteError(
-            f"La imagen del {fecha} tiene {estadisticas.porcentaje_valido:.1f} % del lote sin nubes ni sombras "
-            f"(mínimo: {minimo_pct:.0f} %). No se analiza. Probá satag.buscar_imagenes para ver otras fechas."
-        )
 
 
 def formatear_zonas(anomalias: AnomaliasNdvi, zonas: Sequence[ZonaMedida]) -> str:
@@ -113,21 +98,16 @@ def formatear_resumen(
 def analizar(ruta_lote: Path, fecha: date, carpeta_salida: Path) -> str:
     """Corre el análisis completo y devuelve el resumen. Earth Engine ya debe estar inicializado."""
     propiedades, anillo = leer_anillo(ruta_lote)
-    ndvi = ndvi_del_lote(a_geometria_ee(anillo), fecha)
-    estadisticas = calcular_estadisticas(ndvi.valores, ndvi.dentro)
-    verificar_superficie_valida(estadisticas, fecha)
-
-    anomalias = detectar_anomalias(ndvi.valores, ndvi.dentro)
-    zonas = {"baja": agrupar_en_zonas(anomalias.baja), "alta": agrupar_en_zonas(anomalias.alta)}
-    medidas = medir_zonas(zonas, ndvi)
-    contornos = [Contorno(tipo, anillos_de_zona(z.pixeles)) for tipo, lista in zonas.items() for z in lista]
+    analisis = analizar_imagen(anillo, fecha)
+    ndvi, estadisticas, anomalias = analisis.ndvi, analisis.estadisticas, analisis.anomalias
+    contornos = [Contorno(tipo, anillos_de_zona(z.pixeles)) for tipo, lista in analisis.zonas.items() for z in lista]
 
     nombre = propiedades.get("nombre", ruta_lote.stem)
     rutas = rutas_de_salida(carpeta_salida, propiedades.get("id", ruta_lote.stem), fecha)
     subtitulo = f"NDVI · {ndvi.adquirida_utc:%d/%m/%Y %H:%M} UTC · {ndvi.id_imagen}"
     guardar_mapa_con_leyenda(ndvi.valores, rutas.mapa, nombre, subtitulo, contornos)
     guardar_overlay(ndvi.valores, rutas.overlay)
-    guardar_limites(limites_geograficos(ndvi.ventana), rutas.limites)
+    guardar_limites(analisis.limites, rutas.limites)
     datos_analisis = {
         "id_imagen": ndvi.id_imagen,
         "adquirida_utc": ndvi.adquirida_utc.isoformat(),
@@ -135,8 +115,8 @@ def analizar(ruta_lote: Path, fecha: date, carpeta_salida: Path) -> str:
         "umbral": anomalias.umbral,
         "aviso": AVISO_NDVI,
     }
-    guardar_zonas(medidas, datos_analisis, rutas.zonas)
-    return formatear_resumen(nombre, ndvi, estadisticas, formatear_zonas(anomalias, medidas), rutas)
+    guardar_zonas(analisis.medidas, datos_analisis, rutas.zonas)
+    return formatear_resumen(nombre, ndvi, estadisticas, formatear_zonas(anomalias, analisis.medidas), rutas)
 
 
 def leer_argumentos(argv: Sequence[str] | None = None) -> argparse.Namespace:

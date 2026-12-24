@@ -11,41 +11,84 @@ import os
 import sys
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 
+import ee
 import psycopg
 
 from satag import cola
+from satag.analisis import AnalisisImagen, SuperficieInsuficienteError, analizar_imagen
+from satag.analizar_ndvi import CARPETA_SALIDA
 from satag.conexion import FaltaConfiguracionError, inicializar_ee, leer_url_base
 from satag.lotes import Coordenada, LoteInvalidoError, a_geometria_ee, anillo_de_geometria
-from satag.sentinel2 import fechas_con_imagen
+from satag.mapa import guardar_overlay
+from satag.nubes import SinCloudScoreError
+from satag.sentinel2 import SinImagenError, fechas_con_imagen
 
 ESPERA_SIN_TRABAJO_S = 5
 # Tras un fallo que se puede reintentar, para no gastar los 3 intentos durante el mismo corte de red.
 ESPERA_TRAS_FALLO_S = 30
 
 # Fallos que se repetirían igual: no se reintentan y su mensaje le sirve al usuario.
-ERRORES_PERMANENTES = (LoteInvalidoError,)
+# Sin Cloud Score+ (imagen muy reciente) queda en error: al volver a pedir la fecha, se intenta de nuevo.
+ERRORES_PERMANENTES = (LoteInvalidoError, SinImagenError, SinCloudScoreError)
+# Un pedido colgado no puede durar más que el rescate de la cola.
+LIMITE_PEDIDO_EE_MS = 5 * 60 * 1000
 
-BuscarFechas = Callable[[list[Coordenada], date, date], Sequence[date]]
+# Carpeta compartida con el backend. En la base se guarda solo el nombre del archivo.
+VARIABLE_MAPAS = "CARPETA_MAPAS"
 
 log = logging.getLogger("satag.worker")
 
 
-def buscar_fechas_en_ee(anillo: list[Coordenada], desde: date, hasta: date) -> list[date]:
-    return fechas_con_imagen(a_geometria_ee(anillo), desde, hasta)
+@dataclass(frozen=True)
+class Satelite:
+    """Lo que el worker le pide a Earth Engine. Los tests lo reemplazan por datos fijos."""
+
+    buscar_fechas: Callable[[list[Coordenada], date, date], Sequence[date]]
+    analizar: Callable[[list[Coordenada], date], AnalisisImagen]
 
 
-def procesar_solicitud(conexion: psycopg.Connection, solicitud: cola.Solicitud, buscar_fechas: BuscarFechas) -> bool:
+EARTH_ENGINE = Satelite(
+    buscar_fechas=lambda anillo, desde, hasta: fechas_con_imagen(a_geometria_ee(anillo), desde, hasta),
+    analizar=analizar_imagen,
+)
+
+
+def procesar_solicitud(conexion: psycopg.Connection, solicitud: cola.Solicitud, satelite: Satelite) -> bool:
     """Busca las imágenes del rango y crea sus análisis. Devuelve False si falló y conviene esperar."""
     try:
         anillo = anillo_de_geometria(solicitud.geometria)
-        fechas = buscar_fechas(anillo, solicitud.desde, solicitud.hasta)
+        fechas = satelite.buscar_fechas(anillo, solicitud.desde, solicitud.hasta)
         cola.completar_solicitud(conexion, solicitud, fechas)
         log.info("Solicitud %s: %s imágenes", solicitud.id, len(fechas))
         return True
     except Exception as error:
         return _resolver_error(conexion, "solicitud_analisis", solicitud.id, solicitud.intento, error)
+
+
+def procesar_analisis(
+    conexion: psycopg.Connection, trabajo: cola.AnalisisPendiente, satelite: Satelite, carpeta_mapas: Path
+) -> bool:
+    """Analiza una imagen y guarda el resultado. Devuelve False si falló y conviene esperar."""
+    try:
+        anillo = anillo_de_geometria(trabajo.geometria)
+        try:
+            resultado = satelite.analizar(anillo, trabajo.fecha)
+        except SuperficieInsuficienteError:
+            cola.terminar(conexion, "analisis", trabajo.id, trabajo.intento, "sin_datos")
+            log.info("Análisis %s (%s): sin datos por nubes", trabajo.id, trabajo.fecha)
+            return True
+        # El mapa va primero: cuando la base diga "hecho", el archivo ya existe. Un reintento lo pisa.
+        nombre_mapa = f"analisis-{trabajo.id}.png"
+        guardar_overlay(resultado.ndvi.valores, carpeta_mapas / nombre_mapa)
+        cola.guardar_resultado(conexion, trabajo, resultado, nombre_mapa)
+        log.info("Análisis %s (%s): hecho, %s zonas", trabajo.id, trabajo.fecha, len(resultado.medidas))
+        return True
+    except Exception as error:
+        return _resolver_error(conexion, "analisis", trabajo.id, trabajo.intento, error)
 
 
 def _resolver_error(conexion: psycopg.Connection, tabla: cola.Tabla, id_trabajo: int, intento: int, error: Exception) -> bool:
@@ -64,14 +107,19 @@ def _resolver_error(conexion: psycopg.Connection, tabla: cola.Tabla, id_trabajo:
         return True
 
 
-def ciclo(conexion: psycopg.Connection, buscar_fechas: BuscarFechas) -> int | None:
-    """Procesa un trabajo. Devuelve cuántos segundos esperar antes del próximo, o None si no había nada."""
+def ciclo(conexion: psycopg.Connection, satelite: Satelite, carpeta_mapas: Path) -> int | None:
+    """Procesa un trabajo: primero las solicitudes, que son rápidas y crean los análisis. Devuelve cuántos segundos esperar antes del próximo, o None si no había nada."""
     if rescatados := cola.rescatar(conexion):
         log.warning("Trabajos rescatados: %s", rescatados)
     solicitud = cola.tomar_solicitud(conexion)
-    if solicitud is None:
-        return None
-    return 0 if procesar_solicitud(conexion, solicitud, buscar_fechas) else ESPERA_TRAS_FALLO_S
+    if solicitud is not None:
+        bien = procesar_solicitud(conexion, solicitud, satelite)
+    else:
+        trabajo = cola.tomar_analisis(conexion)
+        if trabajo is None:
+            return None
+        bien = procesar_analisis(conexion, trabajo, satelite, carpeta_mapas)
+    return 0 if bien else ESPERA_TRAS_FALLO_S
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -82,13 +130,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     try:
         url = leer_url_base(os.environ)
         inicializar_ee()
+        ee.data.setDeadline(LIMITE_PEDIDO_EE_MS)
     except FaltaConfiguracionError as error:
         sys.exit(str(error))
 
+    carpeta_mapas = Path(os.environ.get(VARIABLE_MAPAS) or CARPETA_SALIDA / "mapas")
     with psycopg.connect(url, autocommit=True) as conexion:
         log.info("Worker listo")
         while True:
-            espera = ciclo(conexion, buscar_fechas_en_ee)
+            espera = ciclo(conexion, EARTH_ENGINE, carpeta_mapas)
             if espera is None:
                 if args.hasta_vaciar:
                     return

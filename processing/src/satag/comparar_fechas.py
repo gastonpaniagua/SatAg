@@ -14,12 +14,8 @@ from pathlib import Path
 
 import numpy as np
 
-from satag.analizar_ndvi import (
-    AVISO_NDVI,
-    CARPETA_SALIDA,
-    SuperficieInsuficienteError,
-    verificar_superficie_valida,
-)
+from satag.analisis import SuperficieInsuficienteError, verificar_superficie_valida
+from satag.analizar_ndvi import AVISO_NDVI, CARPETA_SALIDA
 from satag.conexion import FaltaConfiguracionError, inicializar_ee
 from satag.diferencia import DiferenciaNdvi, FechasNoComparablesError, calcular_diferencia
 from satag.estadisticas import MINIMO_VALIDO_PCT, EstadisticasNdvi, calcular_estadisticas

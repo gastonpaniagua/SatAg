@@ -12,6 +12,8 @@ from typing import Literal
 
 from psycopg import Connection, sql
 
+from satag.analisis import AnalisisImagen
+
 MAXIMO_INTENTOS = 3
 MINUTOS_RESCATE = 30
 
@@ -34,6 +36,16 @@ class Solicitud:
     geometria: dict  # GeoJSON del lote
 
 
+@dataclass(frozen=True)
+class AnalisisPendiente:
+    """Una imagen a procesar: el lote y la fecha (UTC)."""
+
+    id: int
+    intento: int
+    fecha: date
+    geometria: dict  # GeoJSON del lote
+
+
 def tomar_solicitud(conexion: Connection) -> Solicitud | None:
     """Toma la solicitud pendiente más antigua, o None si no hay.
 
@@ -51,6 +63,22 @@ def tomar_solicitud(conexion: Connection) -> Solicitud | None:
         """
     ).fetchone()
     return None if fila is None else Solicitud(*fila[:5], geometria=json.loads(fila[5]))
+
+
+def tomar_analisis(conexion: Connection) -> AnalisisPendiente | None:
+    """Toma el análisis pendiente más antiguo, o None si no hay. Mismo criterio que tomar_solicitud."""
+    fila = conexion.execute(
+        """
+        UPDATE analisis a
+        SET estado = 'en_proceso', iniciado_en = now(), intentos = a.intentos + 1
+        FROM lote l
+        WHERE l.id = a.lote_id AND a.id = (
+            SELECT id FROM analisis WHERE estado = 'pendiente'
+            ORDER BY creado_en, id LIMIT 1 FOR UPDATE SKIP LOCKED)
+        RETURNING a.id, a.intentos, a.fecha_imagen, ST_AsGeoJSON(l.geom, 15)
+        """
+    ).fetchone()
+    return None if fila is None else AnalisisPendiente(*fila[:3], geometria=json.loads(fila[3]))
 
 
 def terminar(conexion: Connection, tabla: Tabla, id_trabajo: int, intento: int, estado: str) -> None:
@@ -129,3 +157,29 @@ def completar_solicitud(conexion: Connection, solicitud: Solicitud, fechas: Sequ
             """,
             (solicitud.id, solicitud.lote_id, list(fechas)),
         )
+
+
+def guardar_resultado(conexion: Connection, trabajo: AnalisisPendiente, resultado: AnalisisImagen, png_ruta: str) -> None:
+    """Guarda las estadísticas y las zonas, y cierra el análisis: todo o nada (HU-19 CA2)."""
+    e, limites = resultado.estadisticas, resultado.limites
+    with conexion.transaction():
+        terminar(conexion, "analisis", trabajo.id, trabajo.intento, "hecho")
+        conexion.execute(
+            """
+            INSERT INTO resultado_ndvi (analisis_id, imagen_id, adquirida_en, pixeles_total, pixeles_validos,
+                ndvi_media, ndvi_desvio, ndvi_p10, ndvi_p50, ndvi_p90, png_ruta, png_limites)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, ST_MakeEnvelope(%s, %s, %s, %s, 4326))
+            """,
+            (
+                trabajo.id, resultado.ndvi.id_imagen, resultado.ndvi.adquirida_utc, e.pixeles_total, e.pixeles_validos,
+                e.media, e.desvio, e.p10, e.p50, e.p90, png_ruta,
+                limites.oeste, limites.sur, limites.este, limites.norte,
+            ),
+        )
+        for zona in resultado.medidas:
+            geometria = json.dumps({"type": "Polygon", "coordinates": zona.anillos})
+            conexion.execute(
+                "INSERT INTO zona_anomala (analisis_id, tipo, geom, superficie_ha, ndvi_media) "
+                "VALUES (%s, %s, ST_GeomFromGeoJSON(%s), %s, %s)",
+                (trabajo.id, zona.tipo, geometria, zona.superficie_ha, zona.ndvi_medio),
+            )

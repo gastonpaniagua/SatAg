@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 
 from conftest import CARPETA_DATA
-from satag.analizar_ndvi import SuperficieInsuficienteError
+from satag.analisis import SuperficieInsuficienteError
 from satag.comparar_fechas import comparar
 
 pytestmark = pytest.mark.ee

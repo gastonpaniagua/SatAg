@@ -6,14 +6,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from satag.analisis import SuperficieInsuficienteError, verificar_superficie_valida
 from satag.analizar_ndvi import (
     AVISO_NDVI,
-    SuperficieInsuficienteError,
     formatear_resumen,
     formatear_zonas,
     leer_argumentos,
     rutas_de_salida,
-    verificar_superficie_valida,
 )
 from satag.anomalias import AnomaliasNdvi
 from satag.estadisticas import EstadisticasNdvi

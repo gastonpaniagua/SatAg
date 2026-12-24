@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 
 from conftest import CARPETA_FIXTURES
-from satag.analizar_ndvi import AVISO_NDVI, SuperficieInsuficienteError
+from satag.analisis import SuperficieInsuficienteError
+from satag.analizar_ndvi import AVISO_NDVI
 from satag.comparar_fechas import comparar, formatear_comparacion, leer_argumentos, verificar_superficie_comparable
 from satag.diferencia import FechasNoComparablesError, calcular_diferencia
 from satag.estadisticas import EstadisticasNdvi, calcular_estadisticas

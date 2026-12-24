@@ -6,7 +6,8 @@ from datetime import date
 import pytest
 
 from conftest import CARPETA_DATA
-from satag.analizar_ndvi import SuperficieInsuficienteError, analizar, rutas_de_salida
+from satag.analisis import SuperficieInsuficienteError
+from satag.analizar_ndvi import analizar, rutas_de_salida
 from satag.sentinel2 import SinImagenError
 
 pytestmark = pytest.mark.ee
