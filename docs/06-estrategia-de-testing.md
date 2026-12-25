@@ -24,7 +24,7 @@
 | Aislamiento entre usuarios | Tests que intentan leer datos de otro usuario y esperan 404/403 |
 
 ## Frontend (Etapa 8)
-Vitest + React Testing Library, igual que en el proyecto anterior. Los mapas se prueban por los datos que reciben, no por el dibujo.
+Vitest + React Testing Library, con una API simulada. Del mapa se comprueba qué lotes, capas y zonas tiene, y qué encuadra; cómo se ve se revisa en los casos manuales del doc 07.
 
 ## Validación de resultados (dominio)
 Los resultados satelitales también se validan **a ojo y con criterio agronómico**, en casos manuales del doc 07: por ejemplo, que la máscara cubra las nubes que se ven en la imagen RGB, o que el NDVI de un lote en barbecho sea menor que el de un lote vecino con cultivo.
@@ -33,4 +33,5 @@ Los resultados satelitales también se validan **a ojo y con criterio agronómic
 - Python 3.13 → instala `requirements.txt` y `requirements-dev.txt` → `pytest -m "not ee"`.
 - Desde la Etapa 6, además: Maven con Testcontainers.
 - Desde la Etapa 7, además: construye las imágenes de Docker y levanta la base y la API con Compose.
+- Desde la Etapa 8, además: compila y prueba el frontend, y comprueba que la página cargue y llegue a la API.
 - Un paso se cierra solo con **push hecho y CI verde**.

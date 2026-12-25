@@ -8,7 +8,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 
 ## Estado actual
 
-✅ **Etapa 7 cerrada:** se pide el análisis de un lote por la API y un worker en Python lo procesa con Earth Engine. Las estadísticas, las zonas y el mapa quedan disponibles en la API, y todo se levanta con Docker Compose. Sigue el frontend.
+✅ **Etapa 8 cerrada:** desde la página web se dibujan los lotes en el mapa, se pide su análisis y se ven el NDVI, las zonas, las estadísticas y su evolución. Todo se levanta con Docker Compose. Siguen los informes.
 
 | Funcionalidad | Estado |
 |---|---|
@@ -20,10 +20,10 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 | Filtrado de nubes y sombras | Hecha (Cloud Score+) |
 | Detección de anomalías | Hecha (zonas de NDVI bajo y alto; no indica la causa) |
 | Análisis temporal | Hecha (serie del NDVI medio y mapa de diferencias) |
-| Mapa interactivo | Pendiente |
+| Mapa interactivo | Hecha (dibujo de lotes, NDVI y zonas por fecha) |
 | Backend (Spring Boot + PostGIS) | Hecha (usuarios, establecimientos y lotes) |
 | Integración del backend con el análisis | Hecha (worker en Python, con cola en PostGIS) |
-| Frontend (React + Leaflet) | Pendiente |
+| Frontend (React + Leaflet) | Hecha |
 | Informes | Pendiente |
 
 ![Lote Arroyo Cabral 01, Sentinel-2C, 9/11/2026](docs/img/arroyo-cabral-01_2026-11-09_rgb.png)
@@ -38,12 +38,13 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 SatAg/
 ├── .github/workflows/  # CI (GitHub Actions)
 ├── backend/            # API (Spring Boot + PostGIS)
+├── frontend/           # Página web (React + Leaflet)
 ├── processing/         # Procesamiento satelital (Python + Earth Engine)
 │   ├── src/satag/      # Paquete satag: módulos y scripts
 │   └── tests/          # Tests (pytest) y fixtures
 ├── data/               # Geometrías de lotes (GeoJSON)
 ├── docs/               # Documentación y decisiones técnicas
-└── docker-compose.yml  # Sistema completo: base, API y worker
+└── docker-compose.yml  # Sistema completo: base, API, worker y página web
 ```
 
 ## Cómo ejecutarlo
@@ -57,7 +58,7 @@ Copy-Item .env.example .env   # completar la contraseña, el proyecto y la ruta 
 docker compose up --build
 ```
 
-La API queda en http://localhost:8081 (se cambia con `PUERTO_API`). Los datos se conservan al apagarla; `docker compose down -v` los borra.
+La página queda en http://localhost:8090 y la API en http://localhost:8081 (se cambian con `PUERTO_WEB` y `PUERTO_API`). Los datos se conservan al apagar el sistema; `docker compose down -v` los borra.
 
 ### Análisis desde la consola
 
@@ -112,6 +113,17 @@ Requisitos: Java 21 y Docker en ejecución. Desde `backend`:
 
 La sesión usa una cookie `HttpOnly`. Los pedidos que modifican datos tienen que enviar el valor de la cookie `XSRF-TOKEN` en el encabezado `X-XSRF-TOKEN`.
 
+### Frontend
+
+Requisitos: Node.js 24 y la API en ejecución. Desde `frontend`:
+
+| Comando | Qué hace |
+|---|---|
+| `npm ci` | Instala las dependencias |
+| `npm run dev` | Levanta la página en http://localhost:5174, con recarga automática |
+
+Usa la API de http://localhost:8081. Para usar otra: `$env:API_URL = "http://localhost:8082"`.
+
 ## Tests
 
 | Comando | Qué corre |
@@ -120,13 +132,14 @@ La sesión usa una cookie `HttpOnly`. Los pedidos que modifican datos tienen que
 | `python -m pytest -m "not ee"` | Solo los tests sin Earth Engine (lo que corre la CI) |
 | `python -m pytest -m ee` | Solo los tests contra Earth Engine en vivo |
 | `.\mvnw verify` (desde `backend`) | Los tests del backend contra PostGIS real (Testcontainers) |
+| `npm test` (desde `frontend`) | Los tests de la página, con una API simulada |
 
 ## Tecnologías
 
 - **Procesamiento:** Python 3.13, Earth Engine Python API, NumPy, Matplotlib
 - **Backend:** Java 21, Spring Boot 4.2, Flyway, PostgreSQL 17 + PostGIS 3.7, Testcontainers
-- **Integración:** psycopg, Docker Compose
-- **Previstas:** React + Leaflet
+- **Integración:** psycopg, Docker Compose, nginx
+- **Frontend:** React 19, TypeScript, Vite, Leaflet, Leaflet-Geoman, Vitest
 
 ## Documentación
 

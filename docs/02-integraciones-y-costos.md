@@ -8,6 +8,8 @@ La v1 de SatAg tiene costo cero: Earth Engine en uso no comercial, datos Sentine
 | Google Earth Engine | Imágenes, máscara de nubes, NDVI | Gratis | Uso no comercial |
 | Copernicus Sentinel-2 | Fuente de las imágenes (vía Earth Engine) | Gratis | Licencia abierta con atribución |
 | Google Cloud (proyecto) | Contenedor del proyecto de Earth Engine | Gratis | Sin cuenta de facturación |
+| EOxCloudless 2025 | Fondo satelital del mapa | Gratis | Uso no comercial, con atribución (CC BY-NC-SA 4.0) |
+| OpenStreetMap | Fondo alternativo del mapa | Gratis | Atribución y uso moderado |
 | GitHub + GitHub Actions | Repositorio y CI | Gratis | Repositorio público |
 | Hosting (Etapa 9) | Despliegue de la demo | A definir | Solo opciones gratuitas |
 
@@ -44,11 +46,18 @@ La v1 de SatAg tiene costo cero: Earth Engine en uso no comercial, datos Sentine
 - Datos abiertos y gratuitos de la Unión Europea (programa Copernicus).
 - Atribución en informes y en la interfaz: "Contiene datos modificados de Copernicus Sentinel [año]".
 
+## Fondos del mapa
+- **EOxCloudless 2025** (EOX): mosaico sin nubes hecho con imágenes Sentinel-2 de 2025. Es solo una referencia visual: no se usa en ningún cálculo.
+- Su licencia no permite uso comercial. Si SatAg pasara a ser comercial, hay que cambiarlo, igual que el plan de Earth Engine.
+- **OpenStreetMap:** calles y localidades, con sus servidores públicos.
+- Los dos son servicios gratuitos sin garantía de disponibilidad. La atribución de cada uno se ve en una esquina del mapa.
+
 ## Riesgos
 | Riesgo | Mitigación |
 |---|---|
 | Superar la cuota Community | Consultas agrupadas (D16), procesamiento solo del área del lote, seguimiento del consumo en la consola. |
 | Cambios en las condiciones de Earth Engine | Revisar esta sección al cerrar cada etapa. |
+| Un fondo del mapa deja de responder | Se puede cambiar al otro desde el mapa; los lotes y el NDVI no dependen de ellos. |
 | Clave de cuenta de servicio expuesta | `.gitignore` + secreto montado + `.env.example` sin valores reales. |
 
 ## Fuentes (consultadas el 2026-11-30)
@@ -61,3 +70,4 @@ Consultadas el 2026-12-25:
 - [Earth Engine: cuentas de servicio](https://developers.google.com/earth-engine/guides/service_account)
 - [Earth Engine: control de acceso](https://developers.google.com/earth-engine/guides/access_control)
 - [Permisos de los roles de Earth Engine](https://docs.cloud.google.com/iam/docs/roles-permissions/earthengine)
+- [EOxCloudless: licencia no comercial](https://cloudless.eox.at/license-non-commercial)

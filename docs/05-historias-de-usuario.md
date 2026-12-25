@@ -26,10 +26,10 @@ Los criterios de las etapas 3 en adelante se refinan al arrancar cada etapa.
 | HU-18 | Pedir un análisis por rango de fechas | Alta | S | 7 | Hecha |
 | HU-19 | Procesamiento de pedidos por el worker | Alta | L | 7 | Hecha |
 | HU-20 | Sistema completo con Docker | Alta | M | 7 | Hecha |
-| HU-21 | Ver los lotes en un mapa | Alta | M | 8 | Pendiente |
-| HU-22 | Dibujar un lote en el mapa | Alta | M | 8 | Pendiente |
-| HU-23 | Superponer NDVI y zonas en el mapa | Alta | M | 8 | Pendiente |
-| HU-24 | Gráfico de la serie temporal | Media | S | 8 | Pendiente |
+| HU-21 | Ver los lotes en un mapa | Alta | M | 8 | Hecha |
+| HU-22 | Dibujar un lote en el mapa | Alta | M | 8 | Hecha |
+| HU-23 | Superponer NDVI y zonas en el mapa | Alta | M | 8 | Hecha |
+| HU-24 | Gráfico de la serie temporal | Media | S | 8 | Hecha |
 | HU-25 | Informe del lote | Alta | M | 9 | Pendiente |
 | HU-26 | Demo desplegada | Media | M | 9 | Pendiente |
 
@@ -250,18 +250,34 @@ Como asesor, quiero que no se analicen imágenes con el lote casi tapado, para n
 - CA1: Muestra los lotes de un establecimiento con su nombre y superficie.
 - CA2: Al elegir un lote, el mapa se centra en él.
 
+**Cobertura (cerrada 2026-12-25):**
+- CA1 y CA2: `frontend/src/Establecimientos.test.tsx` (CI) y CP-HU21-01.
+
 ### HU-22 — Dibujar un lote en el mapa
 - CA1: Un lote se dibuja, se edita y se borra desde el mapa.
 - CA2: Si el polígono no es válido, explica por qué.
 - CA3: Avisa antes de una acción que borra análisis.
 
+**Cobertura (cerrada 2026-12-25):**
+- CA1: `frontend/src/EdicionLotes.test.tsx` (CI) y CP-HU22-01.
+- CA2: el mismo archivo, que comprueba que se muestra el motivo, y CP-HU22-02.
+- CA3: el mismo archivo y CP-HU22-03.
+
 ### HU-23 — Superponer NDVI y zonas en el mapa
 - CA1: Al elegir una fecha se ven el NDVI, su leyenda, las zonas y las estadísticas.
 - CA2: Incluye el aviso de que el NDVI no diagnostica y la atribución a Copernicus.
 
+**Cobertura (cerrada 2026-12-25):**
+- CA1: `frontend/src/Resultados.test.tsx` (CI) y CP-HU23-01.
+- CA2: el mismo archivo y CP-HU23-02.
+
 ### HU-24 — Gráfico de la serie temporal
 - CA1: Muestra el NDVI medio por fecha, solo con imágenes válidas.
 - CA2: Al elegir un punto, el mapa muestra esa fecha.
+
+**Cobertura (cerrada 2026-12-25):**
+- CA1: `frontend/src/GraficoNdvi.test.tsx` y `Resultados.test.tsx` (CI), y CP-HU24-01.
+- CA2: `Resultados.test.tsx` (CI) y CP-HU24-01.
 
 ## Etapa 9 — Informes y cierre
 ### HU-25 — Informe del lote

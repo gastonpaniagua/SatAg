@@ -371,3 +371,56 @@ Formato: **CP-HUxx-nn** · Cubre · Precondiciones · Pasos · Resultado esperad
 - **Esperado:** ninguna aparición; `.env` ignorado; el worker usa la cuenta de servicio `satag-worker`.
 - **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
 - **Estado:** Pasó · **Fecha:** 2026-12-25
+
+## Etapa 8 — Frontend
+
+**Precondiciones comunes:** el sistema completo levantado con `docker compose up --build`, la página en http://localhost:8090 y un usuario con un establecimiento y los dos lotes reales de `data/`. Los casos se corrieron en el navegador, en un proyecto de Compose aparte (`-p satagprueba`), para no mezclar datos.
+
+### CP-HU21-01 — Lotes en su lugar
+- **Cubre:** HU-21 CA1 y CA2.
+- **Pasos:** entrar, mirar el mapa con los dos fondos (Satélite y Mapa) y elegir cada lote.
+- **Esperado:** los dos lotes figuran con su nombre y superficie (87,58 y 64,27 ha); los contornos coinciden con los bordes de la imagen satelital y quedan al este de la ruta; al elegir uno, el mapa se centra en él y lo resalta.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston). Los contornos coinciden con los bordes de la imagen y quedan al este de la ruta (RPS 358).
+- **Estado:** Pasó · **Fecha:** 2026-12-25
+
+### CP-HU22-01 — Dibujar, corregir y borrar un lote
+- **Cubre:** HU-22 CA1.
+- **Pasos:** "Dibujar un lote", marcar cuatro esquinas y cerrar en la primera; guardar; "Editar", arrastrar un punto y guardar; "Borrar" y confirmar.
+- **Esperado:** el lote aparece en la lista con su superficie, que cambia después de editarlo; al borrarlo desaparece de la lista y del mapa.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): 2,90 ha al dibujarlo y 4,51 ha después de arrastrar una esquina.
+- **Estado:** Pasó · **Fecha:** 2026-12-25
+
+### CP-HU22-02 — Polígono cruzado
+- **Cubre:** HU-22 CA2.
+- **Pasos:** dibujar un lote con forma de moño y guardarlo; quitar un vértice con clic derecho y volver a guardar.
+- **Esperado:** el primer intento se rechaza con "El polígono no es válido: sus lados se cruzan o se tocan" y lo dibujado se conserva; el segundo se guarda.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-25
+
+### CP-HU22-03 — Qué pasa con los análisis al editar
+- **Cubre:** HU-22 CA3.
+- **Pasos:** en un lote con análisis, cambiar solo el nombre y guardar; tocar "Borrar" y cancelar; mover un punto del borde y guardar.
+- **Esperado:** con el nombre no hay aviso y los análisis siguen; "Borrar" avisa que también se pierden los análisis; al mover el borde avisa antes de guardar, y después el lote queda sin análisis.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): los 6 análisis siguieron con el cambio de nombre y ninguno con el de borde.
+- **Estado:** Pasó · **Fecha:** 2026-12-25
+
+### CP-HU23-01 — Resultado de una fecha
+- **Cubre:** HU-23 CA1.
+- **Pasos:** pedir enero de 2026 para el lote real, elegir el 18/01/2026 y comparar lo que se ve con `GET /api/lotes/{id}/analisis` y `GET /api/analisis/{id}/zonas`.
+- **Esperado:** el mapa muestra el NDVI dentro del contorno, con su escala de 0 a 1; las estadísticas y las zonas coinciden con los datos de la API.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): NDVI medio 0,85, mediana 0,87, y cuatro zonas bajas de 1,38, 1,16, 1,01 y 0,24 ha.
+- **Estado:** Pasó · **Fecha:** 2026-12-25
+
+### CP-HU23-02 — Aviso y atribución
+- **Cubre:** HU-23 CA2.
+- **Pasos:** con un resultado a la vista, recorrer el panel hasta el final.
+- **Esperado:** se leen el aviso de que el NDVI no diagnostica la causa y "Contiene datos modificados de Copernicus Sentinel 2026", con el ID de la imagen.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-25
+
+### CP-HU24-01 — Serie temporal
+- **Cubre:** HU-24 CA1 y CA2.
+- **Pasos:** con enero de 2026 analizado, comparar los puntos del gráfico con la API; pasar el mouse por un punto y tocar otro.
+- **Esperado:** hay un punto por cada análisis `hecho` y ninguno por los `sin_datos`; al pasar el mouse se leen la fecha y el valor; al tocar un punto, el mapa, las zonas y las estadísticas pasan a esa fecha.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): 4 puntos (03, 13, 18 y 23/01) y 2 imágenes descartadas por nubes (08 y 28/01).
+- **Estado:** Pasó · **Fecha:** 2026-12-25
