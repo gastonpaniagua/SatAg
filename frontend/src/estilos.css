@@ -389,3 +389,53 @@ select {
 .zona {
   filter: drop-shadow(0 0 1px white) drop-shadow(0 0 1px white);
 }
+
+.grafico {
+  margin: 0;
+}
+
+.grafico figcaption {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.grafico svg {
+  display: block;
+  width: 100%;
+}
+
+.grafico text {
+  font-size: 11px;
+  fill: var(--texto-suave);
+}
+
+.guia {
+  stroke: #e1e6e2;
+}
+
+.cursor {
+  stroke: #9aa69f;
+}
+
+.serie {
+  fill: none;
+  stroke: #238b45;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.punto {
+  fill: #238b45;
+  stroke: white;
+}
+
+.punto.elegido {
+  fill: #c2410c;
+  stroke-width: 2;
+}
+
+.franja {
+  fill: transparent;
+  cursor: pointer;
+}

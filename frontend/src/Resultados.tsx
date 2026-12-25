@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { listarAnalisis, listarZonas, type Resultado, type Zonas } from './api'
 import { EstadoCarga } from './EstadoCarga'
 import { decimal, fechaLegible, horaUtc, porcentaje } from './formato'
+import { GraficoNdvi } from './GraficoNdvi'
 import { describirZona, ESCALA_NDVI, ESTILO_ZONA } from './ndvi'
 import { useCarga } from './useCarga'
 
@@ -39,6 +40,13 @@ export function Resultados({ loteId, version, alMostrar }: Props) {
       {error && <EstadoCarga error={error} reintentar={reintentar} />}
       {elegido && (
         <>
+          {hechos.length > 1 && (
+            <GraficoNdvi
+              puntos={hechos.map(({ id, fecha, resultado }) => ({ id, fecha, ndviMedia: resultado.ndviMedia }))}
+              elegidoId={elegido.id}
+              alElegir={setElegidoId}
+            />
+          )}
           <label className="campo">
             Fecha de la imagen
             <select value={elegido.id} onChange={(evento) => setElegidoId(Number(evento.target.value))}>

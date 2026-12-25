@@ -72,6 +72,7 @@ function ndviEnElMapa() {
   })
   return imagenes
 }
+// El mapa se actualiza un dibujo después que el panel: por eso lo que se mira en él va con waitFor.
 const trazos = () => [...document.querySelectorAll('path[stroke="#d94801"], path[stroke="#08306b"]')]
 const datos = () => [...document.querySelectorAll('dt')].map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`)
 
@@ -85,8 +86,7 @@ test('empieza por la fecha más reciente, con su NDVI, sus estadísticas y sus z
     'Zona 2: NDVI alto, 1,28 ha, media 0,82',
   ])
   expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Fecha de la imagen' }).selectedOptions[0]?.textContent).toBe('10/01/2026')
-  expect(ndviEnElMapa()).toEqual([['/api/analisis/2/mapa', '-63.411,-32.531,-63.399,-32.519']])
-  // El mapa recibe las zonas un dibujo después que la lista.
+  await waitFor(() => expect(ndviEnElMapa()).toEqual([['/api/analisis/2/mapa', '-63.411,-32.531,-63.399,-32.519']]))
   await waitFor(() => expect(trazos()).toHaveLength(2))
   expect(trazos().map((t) => [t.getAttribute('stroke'), t.getAttribute('stroke-dasharray')])).toEqual([['#d94801', null], ['#08306b', '6 5']])
   expect(datos()).toEqual([
@@ -113,8 +113,8 @@ test('al elegir otra fecha cambia todo lo que se ve', async () => {
   await userEvent.selectOptions(fechas, '05/01/2026')
 
   await screen.findByText('No se encontraron.')
-  expect(ndviEnElMapa().map(([direccion]) => direccion)).toEqual(['/api/analisis/1/mapa'])
-  expect(trazos()).toHaveLength(0)
+  await waitFor(() => expect(ndviEnElMapa().map(([direccion]) => direccion)).toEqual(['/api/analisis/1/mapa']))
+  await waitFor(() => expect(trazos()).toHaveLength(0))
   expect(datos()[0]).toBe('Media: 0,70')
 })
 
@@ -125,7 +125,7 @@ test('cuenta las imágenes sin resultado, también si no quedó ninguna', async 
   await screen.findByText('Imágenes descartadas por nubes: 1')
   screen.getByText('Imágenes que no se pudieron analizar: 1')
   expect(screen.queryByRole('combobox', { name: 'Fecha de la imagen' })).toBeNull()
-  expect(ndviEnElMapa()).toEqual([])
+  await waitFor(() => expect(ndviEnElMapa()).toEqual([]))
 })
 
 test('al elegir otro lote o editar este, el NDVI sale del mapa', async () => {
@@ -134,14 +134,14 @@ test('al elegir otro lote o editar este, el NDVI sale del mapa', async () => {
   await waitFor(() => expect(trazos()).toHaveLength(2))
 
   await userEvent.click(screen.getByRole('button', { name: /Sur/ }))
-  expect(ndviEnElMapa()).toEqual([])
-  expect(trazos()).toHaveLength(0)
+  await waitFor(() => expect(ndviEnElMapa()).toEqual([]))
+  await waitFor(() => expect(trazos()).toHaveLength(0))
 
   await userEvent.click(screen.getByRole('button', { name: /Norte/ }))
   await screen.findByRole('list', { name: 'Zonas' })
-  expect(ndviEnElMapa()).toHaveLength(1)
+  await waitFor(() => expect(ndviEnElMapa()).toHaveLength(1))
   await userEvent.click(screen.getByRole('button', { name: 'Editar' }))
-  expect(ndviEnElMapa()).toEqual([])
+  await waitFor(() => expect(ndviEnElMapa()).toEqual([]))
 })
 
 test('si fallan las zonas no dice que no hay, y permite reintentar', async () => {
@@ -150,7 +150,7 @@ test('si fallan las zonas no dice que no hay, y permite reintentar', async () =>
 
   expect((await screen.findByRole('alert')).textContent).toBe('Falló el servidor')
   expect(screen.queryByText('No se encontraron.')).toBeNull()
-  expect(ndviEnElMapa()).toHaveLength(1)
+  await waitFor(() => expect(ndviEnElMapa()).toHaveLength(1))
 
   await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
   await screen.findByText('No se encontraron.')
@@ -178,4 +178,25 @@ test('las imágenes que se terminan de analizar aparecen solas, sin perder la fe
 
   expect(fechas.children).toHaveLength(2)
   expect(fechas.value).toBe('1')
+})
+
+test('el gráfico muestra solo las imágenes válidas, y al tocar un punto el mapa pasa a esa fecha', async () => {
+  simularApi(BASE)
+  await elegirNorte()
+  await screen.findByRole('img', { name: 'NDVI medio de 2 fechas, del 05/01/2026 al 10/01/2026' })
+  await waitFor(() => expect(ndviEnElMapa().map(([direccion]) => direccion)).toEqual(['/api/analisis/2/mapa']))
+
+  fireEvent.click(document.querySelector('[data-fecha="2026-01-05"]')!)
+
+  await screen.findByText('No se encontraron.')
+  await waitFor(() => expect(ndviEnElMapa().map(([direccion]) => direccion)).toEqual(['/api/analisis/1/mapa']))
+  expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Fecha de la imagen' }).value).toBe('1')
+})
+
+test('con una sola imagen válida no hay gráfico', async () => {
+  simularApi({ ...BASE, 'GET /api/lotes/10/analisis': [[200, [ENERO_10, NUBLADA]]] })
+  await elegirNorte()
+
+  await screen.findByRole('list', { name: 'Zonas' })
+  expect(screen.queryByRole('img', { name: /NDVI medio/ })).toBeNull()
 })
