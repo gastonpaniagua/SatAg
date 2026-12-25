@@ -79,6 +79,11 @@ jobs:
           curl -fs http://localhost:8090/ | grep -q '<div id="root">'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8090/api/establecimientos)" = 401
 
+      - name: Detrás de un servidor con HTTPS, las cookies salen con Secure
+        run: |
+          curl -s -o /dev/null -D - -H 'X-Forwarded-Proto: https' http://localhost:8090/api/establecimientos \
+            | grep -q 'XSRF-TOKEN=.*Secure'
+
   frontend:
     name: React (frontend)
     runs-on: ubuntu-latest

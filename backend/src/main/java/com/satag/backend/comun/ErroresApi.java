@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -22,6 +23,13 @@ class ErroresApi extends ResponseEntityExceptionHandler {
 	@ExceptionHandler
 	ProblemDetail credencialesIncorrectas(BadCredentialsException error) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Email o contraseña incorrectos");
+	}
+
+	/** Por ejemplo, si no responde la base. Sin esto, Spring Security terminaría el pedido con un 200 vacío. */
+	@ExceptionHandler
+	ProblemDetail falloAlIniciarSesion(InternalAuthenticationServiceException error) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
+				"No se pudo iniciar sesión. Probá de nuevo en un rato.");
 	}
 
 	/** Agrega qué campo falló y por qué, para que el formulario lo muestre. */

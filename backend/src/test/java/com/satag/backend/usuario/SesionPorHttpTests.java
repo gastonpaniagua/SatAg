@@ -79,4 +79,47 @@ class SesionPorHttpTests {
 		assertThat(HttpClient.newHttpClient().send(conCookieVieja, BodyHandlers.ofString()).statusCode()).isEqualTo(401);
 	}
 
+	/** Como llega un pedido que pasó por un servidor intermedio, que avisa la IP y el protocolo del visitante. */
+	HttpResponse<String> pedirPorProxy(String ruta, String tipo, String cuerpo, String ip, String protocolo)
+			throws IOException, InterruptedException {
+		var pedido = HttpRequest.newBuilder(URI.create("http://localhost:" + puerto + ruta))
+				.POST(BodyPublishers.ofString(cuerpo)).header("Content-Type", tipo)
+				.header("Cookie", "XSRF-TOKEN=token").header("X-XSRF-TOKEN", "token")
+				.header("X-Forwarded-For", ip).header("X-Forwarded-Proto", protocolo).build();
+		return HttpClient.newHttpClient().send(pedido, BodyHandlers.ofString());
+	}
+
+	@Test
+	void conHttpsLasCookiesViajanSoloCifradas() throws Exception {
+		pedirPorProxy("/api/usuarios", "application/json", """
+				{"email": "https@campo.com", "password": "clave-de-prueba", "nombre": "Ana"}""", "203.0.113.10", "https");
+		String formulario = "email=https%40campo.com&password=clave-de-prueba";
+		String tipo = "application/x-www-form-urlencoded";
+
+		var conHttps = pedirPorProxy("/api/sesion", tipo, formulario, "203.0.113.10", "https");
+		assertThat(conHttps.statusCode()).isEqualTo(204);
+		assertThat(conHttps.headers().allValues("Set-Cookie")).anyMatch(c -> c.startsWith("JSESSIONID="))
+				.allMatch(c -> c.contains("Secure"));
+
+		// En desarrollo, sin HTTPS, tienen que seguir funcionando.
+		var sinHttps = pedirPorProxy("/api/sesion", tipo, formulario, "203.0.113.10", "http");
+		assertThat(sinHttps.headers().allValues("Set-Cookie")).anyMatch(c -> c.startsWith("JSESSIONID="))
+				.noneMatch(c -> c.contains("Secure"));
+	}
+
+	@Test
+	void elLimiteDistingueLaIpDelVisitanteYNoLaDelServidorIntermedio() throws Exception {
+		String formulario = "email=limite%40campo.com&password=incorrecta";
+		String tipo = "application/x-www-form-urlencoded";
+		for (int i = 0; i < 5; i++) {
+			assertThat(pedirPorProxy("/api/sesion", tipo, formulario, "203.0.113.11", "https").statusCode()).isEqualTo(401);
+		}
+
+		assertThat(pedirPorProxy("/api/sesion", tipo, formulario, "203.0.113.11", "https").statusCode()).isEqualTo(429);
+		// Vale la última IP, la que agregó el servidor intermedio: inventar la anterior no saltea el límite.
+		assertThat(pedirPorProxy("/api/sesion", tipo, formulario, "198.51.100.1, 203.0.113.11", "https").statusCode())
+				.isEqualTo(429);
+		assertThat(pedirPorProxy("/api/sesion", tipo, formulario, "203.0.113.12", "https").statusCode()).isEqualTo(401);
+	}
+
 }

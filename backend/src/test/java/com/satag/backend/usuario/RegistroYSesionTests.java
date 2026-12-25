@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -84,6 +85,62 @@ class RegistroYSesionTests {
 
 		entrar(email, password).andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.detail").value("Email o contraseña incorrectos"));
+	}
+
+	/** Cada test usa su propia IP: el límite vive en memoria y no se deshace con la transacción. */
+	ResultActions entrarDesde(String ip, String email, String password) throws Exception {
+		return mvc.perform(post("/api/sesion").with(csrf()).with(pedido -> {
+			pedido.setRemoteAddr(ip);
+			return pedido;
+		}).param("email", email).param("password", password));
+	}
+
+	@Test
+	void despuesDeCincoFallasHayQueEsperarAunqueLaContrasenaSeaCorrecta() throws Exception {
+		registrar("ana@campo.com", PASSWORD, "Ana");
+		for (int i = 0; i < 5; i++) {
+			entrarDesde("203.0.113.1", "ana@campo.com", "otra-clave").andExpect(status().isUnauthorized());
+		}
+
+		var rechazado = entrarDesde("203.0.113.1", " ANA@campo.com", PASSWORD).andExpect(status().isTooManyRequests())
+				.andExpect(header().exists("Retry-After"))
+				.andExpect(jsonPath("$.detail").value("Demasiados intentos. Probá de nuevo en 15 minutos."));
+		assertThat(rechazado.andReturn().getRequest().getSession(false)).isNull(); // no alcanza con avisar: no entra
+		// Desde otra conexión, la dueña de la cuenta sigue entrando.
+		entrarDesde("203.0.113.2", "ana@campo.com", PASSWORD).andExpect(status().isNoContent());
+	}
+
+	@Test
+	void entrarBienVuelveLaCuentaACero() throws Exception {
+		registrar("ana@campo.com", PASSWORD, "Ana");
+		for (int vuelta = 0; vuelta < 2; vuelta++) {
+			for (int i = 0; i < 4; i++) {
+				entrarDesde("203.0.113.3", "ana@campo.com", "otra-clave").andExpect(status().isUnauthorized());
+			}
+			entrarDesde("203.0.113.3", "ana@campo.com", PASSWORD).andExpect(status().isNoContent());
+		}
+	}
+
+	@Test
+	void siFallaLaBaseInformaElErrorYNoGastaIntentos() throws Exception {
+		jdbc.sql("ALTER TABLE usuario RENAME TO usuario_rota").update(); // se deshace al terminar el test
+
+		for (int i = 0; i < 6; i++) {
+			entrarDesde("203.0.113.4", "ana@campo.com", PASSWORD).andExpect(status().isInternalServerError())
+					.andExpect(jsonPath("$.detail").value("No se pudo iniciar sesión. Probá de nuevo en un rato."));
+		}
+	}
+
+	@Test
+	void sinTokenCsrfNoGastaIntentos() throws Exception {
+		for (int i = 0; i < 5; i++) {
+			mvc.perform(post("/api/sesion").with(pedido -> {
+				pedido.setRemoteAddr("203.0.113.5");
+				return pedido;
+			}).param("email", "ana@campo.com").param("password", "x")).andExpect(status().isForbidden());
+		}
+
+		entrarDesde("203.0.113.5", "ana@campo.com", "x").andExpect(status().isUnauthorized());
 	}
 
 	@Test
