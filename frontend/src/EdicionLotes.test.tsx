@@ -8,6 +8,11 @@ import { Lotes } from './Lotes'
 const CUADRADO = { type: 'Polygon', coordinates: [[[-63.41, -32.53], [-63.4, -32.53], [-63.4, -32.52], [-63.41, -32.52], [-63.41, -32.53]]] }
 const NORTE = { id: 10, nombre: 'Norte', superficieHa: 87.58, geometria: CUADRADO }
 const SUR = { ...NORTE, id: 11, nombre: 'Sur' }
+// Al elegir un lote se piden sus análisis: acá no hay ninguno.
+const SIN_ANALISIS: Parameters<typeof simularApi>[0] = {
+  'GET /api/lotes/10/solicitudes': [[200, []]],
+  'GET /api/lotes/11/solicitudes': [[200, []]],
+}
 const LISTA = 'GET /api/establecimientos/1/lotes'
 const CREAR = 'POST /api/establecimientos/1/lotes'
 
@@ -44,7 +49,7 @@ function dibujar(...puntos: [number, number][]) {
 }
 
 test('dibuja un lote, lo guarda como GeoJSON cerrado y lo deja elegido en la lista', async () => {
-  const pedidos = simularApi({ [LISTA]: [[200, [SUR]]], [CREAR]: [[201, NORTE]] })
+  const pedidos = simularApi({ ...SIN_ANALISIS, [LISTA]: [[200, [SUR]]], [CREAR]: [[201, NORTE]] })
   mostrar()
 
   await tocar('Dibujar un lote')
@@ -62,7 +67,7 @@ test('dibuja un lote, lo guarda como GeoJSON cerrado y lo deja elegido en la lis
 
 test('explica por qué no se pudo guardar y conserva lo dibujado para corregirlo', async () => {
   const motivo = 'El polígono no es válido: sus lados se cruzan o se tocan'
-  const pedidos = simularApi({
+  const pedidos = simularApi({ ...SIN_ANALISIS,
     [LISTA]: [[200, []]],
     [CREAR]: [[400, { detail: 'Hay datos inválidos', errores: { nombre: 'El nombre es obligatorio', geometria: motivo } }], [201, NORTE]],
   })
@@ -83,7 +88,7 @@ test('explica por qué no se pudo guardar y conserva lo dibujado para corregirlo
 })
 
 test('dibujar de nuevo descarta el trazo anterior', async () => {
-  const pedidos = simularApi({ [LISTA]: [[200, [NORTE]]], 'PUT /api/lotes/10': [[200, NORTE]] })
+  const pedidos = simularApi({ ...SIN_ANALISIS, [LISTA]: [[200, [NORTE]]], 'PUT /api/lotes/10': [[200, NORTE]] })
   mostrar()
   await tocar(/Norte/)
   await tocar('Editar')
@@ -101,7 +106,7 @@ test('dibujar de nuevo descarta el trazo anterior', async () => {
 })
 
 test('cambiar solo el nombre devuelve el mismo polígono y no avisa nada', async () => {
-  const pedidos = simularApi({ [LISTA]: [[200, [NORTE, SUR]]], 'PUT /api/lotes/10': [[200, { ...NORTE, nombre: 'Zanjón' }]] })
+  const pedidos = simularApi({ ...SIN_ANALISIS, [LISTA]: [[200, [NORTE, SUR]]], 'PUT /api/lotes/10': [[200, { ...NORTE, nombre: 'Zanjón' }]] })
   mostrar()
   await tocar(/Norte/)
   await tocar('Editar')
@@ -119,7 +124,7 @@ test('cambiar solo el nombre devuelve el mismo polígono y no avisa nada', async
 })
 
 test('al cambiar el borde avisa que se borran los análisis, y cancelar no guarda nada', async () => {
-  simularApi({ [LISTA]: [[200, [NORTE]]] })
+  simularApi({ ...SIN_ANALISIS, [LISTA]: [[200, [NORTE]]] })
   mostrar()
   await tocar(/Norte/)
   await tocar('Editar')
@@ -136,7 +141,7 @@ test('al cambiar el borde avisa que se borran los análisis, y cancelar no guard
 })
 
 test('borrar pide confirmación y dice qué se pierde', async () => {
-  const pedidos = simularApi({ [LISTA]: [[200, [NORTE, SUR]]], 'DELETE /api/lotes/10': [[500, { detail: 'Falló el servidor' }], [204]] })
+  const pedidos = simularApi({ ...SIN_ANALISIS, [LISTA]: [[200, [NORTE, SUR]]], 'DELETE /api/lotes/10': [[500, { detail: 'Falló el servidor' }], [204]] })
   mostrar()
   await tocar(/Norte/)
   await tocar('Borrar')
@@ -153,7 +158,7 @@ test('borrar pide confirmación y dice qué se pierde', async () => {
 })
 
 test('mientras se dibuja no se eligen otros lotes, y cancelar apaga el dibujo', async () => {
-  simularApi({ [LISTA]: [[200, [NORTE]]] })
+  simularApi({ ...SIN_ANALISIS, [LISTA]: [[200, [NORTE]]] })
   mostrar()
   await tocar('Dibujar un lote')
 
@@ -166,7 +171,7 @@ test('mientras se dibuja no se eligen otros lotes, y cancelar apaga el dibujo', 
 })
 
 test('la pantalla se puede cerrar a mitad de un dibujo', async () => {
-  simularApi({ [LISTA]: [[200, [NORTE]]] })
+  simularApi({ ...SIN_ANALISIS, [LISTA]: [[200, [NORTE]]] })
   const { unmount } = mostrar()
   await tocar(/Norte/)
   await tocar('Editar')

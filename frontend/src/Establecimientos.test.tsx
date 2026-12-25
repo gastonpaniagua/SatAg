@@ -16,6 +16,11 @@ function lote(id: number, nombre: string, superficieHa: number, lon: number, lat
 }
 const NORTE = lote(10, 'Norte', 87.5834, -63.41, -32.53)
 const SUR = lote(11, 'Sur', 1204, -63.45, -32.6)
+// Al elegir un lote se piden sus análisis: acá no hay ninguno.
+const SIN_ANALISIS: Parameters<typeof simularApi>[0] = {
+  'GET /api/lotes/10/solicitudes': [[200, []]],
+  'GET /api/lotes/11/solicitudes': [[200, []]],
+}
 
 let encuadres: string[]
 
@@ -39,24 +44,23 @@ const boton = (nombre: RegExp) => screen.findByRole('button', { name: nombre })
 const contornos = () => [...document.querySelectorAll('path.leaflet-interactive')]
 
 test('muestra los lotes con su superficie y los encuadra a todos en el mapa', async () => {
-  simularApi({ 'GET /api/establecimientos': [[200, [JUANITA]]], 'GET /api/establecimientos/1/lotes': [[200, [NORTE, SUR]]] })
+  simularApi({ ...SIN_ANALISIS, 'GET /api/establecimientos': [[200, [JUANITA]]], 'GET /api/establecimientos/1/lotes': [[200, [NORTE, SUR]]] })
   render(<Establecimientos />)
 
   expect((await boton(/Norte/)).textContent).toBe('Norte87,58 ha')
   expect((await boton(/Sur/)).textContent).toBe('Sur1.204,00 ha')
   expect(contornos()).toHaveLength(2)
   expect(encuadres).toEqual(['-63.45,-32.60,-63.40,-32.52'])
-  expect(document.querySelector('.leaflet-control-attribution')?.textContent).toContain('OpenStreetMap')
 })
 
 test('al elegir un lote de la lista el mapa se centra en él, y al soltarlo vuelve a todos', async () => {
-  simularApi({ 'GET /api/establecimientos': [[200, [JUANITA]]], 'GET /api/establecimientos/1/lotes': [[200, [NORTE, SUR]]] })
+  simularApi({ ...SIN_ANALISIS, 'GET /api/establecimientos': [[200, [JUANITA]]], 'GET /api/establecimientos/1/lotes': [[200, [NORTE, SUR]]] })
   render(<Establecimientos />)
   const norte = await boton(/Norte/)
 
   await userEvent.click(norte)
   expect(norte.getAttribute('aria-pressed')).toBe('true')
-  expect(contornos().map((c) => c.getAttribute('stroke-width'))).toEqual(['4', '2'])
+  expect(contornos().map((c) => c.getAttribute('stroke-width'))).toEqual(['4', '3'])
 
   await userEvent.click(norte)
   expect(norte.getAttribute('aria-pressed')).toBe('false')
@@ -64,7 +68,7 @@ test('al elegir un lote de la lista el mapa se centra en él, y al soltarlo vuel
 })
 
 test('también se elige tocando el lote en el mapa', async () => {
-  simularApi({ 'GET /api/establecimientos': [[200, [JUANITA]]], 'GET /api/establecimientos/1/lotes': [[200, [NORTE, SUR]]] })
+  simularApi({ ...SIN_ANALISIS, 'GET /api/establecimientos': [[200, [JUANITA]]], 'GET /api/establecimientos/1/lotes': [[200, [NORTE, SUR]]] })
   render(<Establecimientos />)
   const sur = await boton(/Sur/)
 
@@ -161,4 +165,17 @@ test('mientras carga no muestra los lotes de otro establecimiento ni un error vi
   await userEvent.click(await boton(/Reintentar/))
   expect(screen.getByRole('status').textContent).toBe('Cargando…')
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('empieza con la imagen satelital y permite cambiar al mapa, cada fondo con su atribución', async () => {
+  simularApi({ 'GET /api/establecimientos': [[200, [JUANITA]]], 'GET /api/establecimientos/1/lotes': [[200, []]] })
+  render(<Establecimientos />)
+  await screen.findByText(/todavía no tiene lotes/)
+  const atribucion = () => document.querySelector('.leaflet-control-attribution')?.textContent
+  expect(atribucion()).toContain('EOxCloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)')
+
+  fireEvent.click(screen.getByLabelText('Mapa'))
+
+  await waitFor(() => expect(atribucion()).toContain('OpenStreetMap'))
+  expect(atribucion()).not.toContain('EOxCloudless')
 })

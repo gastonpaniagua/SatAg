@@ -1,7 +1,7 @@
 import { latLngBounds, type LatLngBoundsExpression, type LatLngTuple } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useEffect, useMemo } from 'react'
-import { MapContainer, Polygon, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import { LayersControl, MapContainer, Polygon, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import type { Lote, Poligono } from './api'
 import { Dibujo } from './Dibujo'
 import type { Edicion } from './FormularioLote'
@@ -13,8 +13,9 @@ const CORDOBA: LatLngBoundsExpression = [
   [-29.5, -61.8],
 ]
 
-const NORMAL = { color: '#1f6b3a', weight: 2, fillOpacity: 0.2 }
-const ELEGIDO = { color: '#c2410c', weight: 4, fillOpacity: 0.1 }
+// Colores que se distinguen sobre los dos fondos.
+const NORMAL = { color: '#22b8f0', weight: 3, fillOpacity: 0.1 }
+const ELEGIDO = { color: '#ff6b2c', weight: 4, fillOpacity: 0.1 }
 
 interface Props {
   lotes: Lote[]
@@ -31,11 +32,24 @@ export function Mapa({ lotes, elegidoId, alElegir, edicion, alDibujar }: Props) 
 
   return (
     <MapContainer className="mapa" bounds={CORDOBA}>
-      <TileLayer
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        maxZoom={19}
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-      />
+      <LayersControl>
+        <LayersControl.BaseLayer name="Satélite" checked>
+          {/* Uso no comercial (CC BY-NC-SA 4.0). Sentinel-2 tiene píxeles de 10 m: más zoom que 14 no suma detalle. */}
+          <TileLayer
+            url="https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg"
+            maxNativeZoom={14}
+            maxZoom={19}
+            attribution='<a href="https://cloudless.eox.at">EOxCloudless</a> by <a href="https://eox.at">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2025)'
+          />
+        </LayersControl.BaseLayer>
+        <LayersControl.BaseLayer name="Mapa">
+          <TileLayer
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            maxZoom={19}
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          />
+        </LayersControl.BaseLayer>
+      </LayersControl>
       {contornos
         .filter(({ lote }) => lote.id !== edicion?.lote?.id)
         .map(({ lote, puntos }) => (

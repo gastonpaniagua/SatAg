@@ -23,6 +23,18 @@ export interface Lote {
   superficieHa: number
 }
 
+/** Un pedido de análisis. Las fechas van como AAAA-MM-DD, en UTC. */
+export interface Solicitud {
+  id: number
+  desde: string
+  hasta: string
+  /** 'hecha' significa que ya se buscaron las imágenes: su análisis puede seguir en curso. */
+  estado: 'pendiente' | 'en_proceso' | 'hecha' | 'sin_imagenes' | 'error'
+  errorMensaje: string | null
+  imagenes: number
+  imagenesTerminadas: number
+}
+
 /** Respuesta de error de la API, con el motivo de cada campo cuando los datos son inválidos. */
 export class ErrorApi extends Error {
   readonly estado: number
@@ -140,4 +152,13 @@ export async function editarLote(id: number, nombre: string, geometria?: Poligon
 
 export async function borrarLote(id: number): Promise<void> {
   await pedir('DELETE', `/api/lotes/${id}`)
+}
+
+export async function listarSolicitudes(loteId: number): Promise<Solicitud[]> {
+  return (await pedir('GET', `/api/lotes/${loteId}/solicitudes`)) as Solicitud[]
+}
+
+export async function pedirAnalisis(loteId: number, desde: string, hasta: string): Promise<void> {
+  // Una fecha sin completar viaja vacía: se omite para que la API diga cuál falta.
+  await pedir('POST', `/api/lotes/${loteId}/solicitudes`, { desde: desde || undefined, hasta: hasta || undefined })
 }

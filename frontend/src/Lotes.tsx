@@ -4,6 +4,7 @@ import { listarLotes, type Lote, type Poligono } from './api'
 import { EstadoCarga } from './EstadoCarga'
 import { FormularioLote, type Edicion } from './FormularioLote'
 import { Mapa } from './Mapa'
+import { Solicitudes } from './Solicitudes'
 import { useCarga } from './useCarga'
 
 const HECTAREAS = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -59,11 +60,14 @@ export function Lotes({ establecimientoId, children }: { establecimientoId: numb
                     <span>{HECTAREAS.format(lote.superficieHa)} ha</span>
                   </button>
                   {lote.id === elegidoId && (
-                    <AccionesLote
-                      lote={lote}
-                      alEditar={() => setEdicion({ lote, geometria: lote.geometria, trazo: 0 })}
-                      alBorrar={() => borrado(lote.id)}
-                    />
+                    <>
+                      <AccionesLote
+                        lote={lote}
+                        alEditar={() => setEdicion({ lote, geometria: lote.geometria, trazo: 0 })}
+                        alBorrar={() => borrado(lote.id)}
+                      />
+                      <Solicitudes loteId={lote.id} />
+                    </>
                   )}
                 </li>
               ))}
