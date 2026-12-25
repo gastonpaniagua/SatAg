@@ -29,12 +29,16 @@ La v1 de SatAg tiene costo cero: Earth Engine en uso no comercial, datos Sentine
 | Partner | Hasta 100.000 | Solicitud aprobada |
 
 - El límite es "blando": al superarlo, el proyecto pasa a modo restringido (sigue funcionando, más lento). Se reinicia el día 1 de cada mes.
-- **SatAg usa el nivel Community.** Un lote de ~90 ha es un cálculo chico; el consumo real se mide en la consola de Earth Engine y se anota acá cuando haya análisis por lotes (Etapa 7).
+- **SatAg usa el nivel Community.** Un lote de ~90 ha es un cálculo chico; el consumo real se ve en la consola de Earth Engine y todavía no se anotó acá.
 - No se pasa a Contributor sin decisión explícita, porque requiere asociar una cuenta de facturación al proyecto.
 
 ### Credenciales
 - Desarrollo: credenciales de usuario (`earthengine authenticate`), guardadas en el perfil del usuario, fuera del repositorio.
-- Docker (Etapa 7): cuenta de servicio registrada en el proyecto. Su clave JSON se monta como secreto y su ruta va en `.env.example` con un valor de ejemplo.
+- Docker: cuenta de servicio del proyecto, que ya está registrado en Earth Engine: no necesita un registro propio. Su clave JSON se guarda fuera del repositorio, su ruta va en `EE_CLAVE_JSON` y se monta como secreto.
+- Roles de la cuenta en IAM, y ninguno más:
+  - **Earth Engine Resource Viewer** (`roles/earthengine.viewer`): leer imágenes y calcular.
+  - **Service Usage Consumer** (`roles/serviceusage.serviceUsageConsumer`): usar el proyecto en las consultas.
+- Si la clave se filtra: borrarla en la consola (Cuentas de servicio, Claves) y crear otra.
 
 ## Copernicus Sentinel-2
 - Datos abiertos y gratuitos de la Unión Europea (programa Copernicus).
@@ -43,7 +47,7 @@ La v1 de SatAg tiene costo cero: Earth Engine en uso no comercial, datos Sentine
 ## Riesgos
 | Riesgo | Mitigación |
 |---|---|
-| Superar la cuota Community | Consultas agrupadas (D16), procesamiento solo del área del lote, medición del consumo en la Etapa 7. |
+| Superar la cuota Community | Consultas agrupadas (D16), procesamiento solo del área del lote, seguimiento del consumo en la consola. |
 | Cambios en las condiciones de Earth Engine | Revisar esta sección al cerrar cada etapa. |
 | Clave de cuenta de servicio expuesta | `.gitignore` + secreto montado + `.env.example` sin valores reales. |
 
@@ -52,3 +56,8 @@ La v1 de SatAg tiene costo cero: Earth Engine en uso no comercial, datos Sentine
 - [Earth Engine — Noncommercial](https://earthengine.google.com/noncommercial/)
 - [Google Earth Engine pricing](https://cloud.google.com/earth-engine/pricing)
 - [Earth Engine quotas](https://developers.google.com/earth-engine/guides/usage)
+
+Consultadas el 2026-12-25:
+- [Earth Engine: cuentas de servicio](https://developers.google.com/earth-engine/guides/service_account)
+- [Earth Engine: control de acceso](https://developers.google.com/earth-engine/guides/access_control)
+- [Permisos de los roles de Earth Engine](https://docs.cloud.google.com/iam/docs/roles-permissions/earthengine)

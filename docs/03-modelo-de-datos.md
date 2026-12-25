@@ -72,7 +72,7 @@ PostgreSQL + PostGIS. Geometrías guardadas en EPSG:4326 (D5); superficies calcu
 | adquirida_en | timestamptz | Hora UTC de la toma |
 | pixeles_total / pixeles_validos | int | |
 | ndvi_media, ndvi_desvio, ndvi_p10, ndvi_p50, ndvi_p90 | numeric | Sobre píxeles válidos |
-| png_ruta | text | Mapa NDVI coloreado (D8) |
+| png_ruta | text | Mapa NDVI coloreado (D8): nombre del archivo en la carpeta compartida |
 | png_limites | geometry(Polygon, 4326) | Rectángulo para `imageOverlay` |
 
 ### zona_anomala

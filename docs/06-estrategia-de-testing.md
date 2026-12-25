@@ -11,7 +11,7 @@
 |---|---|---|---|
 | Unitario | Validación de lotes, estadísticas, anomalías, colores y leyenda, argumentos | pytest + fixtures en `processing/tests/fixtures` (GeoJSON chicos, matrices de NDVI de pocos píxeles) | Local y CI |
 | Integración Earth Engine | Búsqueda de imágenes, máscara, NDVI contra datos reales | pytest con marca `ee`; se saltean si no hay `EE_PROJECT` | Solo local (`pytest -m ee`) |
-| Integración PostGIS (Etapa 7) | Toma de trabajos con SKIP LOCKED, transacción del resultado | Contra PostGIS real; herramienta a decidir en la Etapa 7 | Local y CI |
+| Integración PostGIS | Toma de trabajos con SKIP LOCKED, reintentos, rescate, transacción del resultado, validez de las zonas | pytest con marca `postgis`: Testcontainers con las migraciones del backend (D29). Necesitan Docker en ejecución | Local y CI |
 
 - Los tests `ee` usan **rangos de fechas pasados y fijos** y comparan con tolerancia (por ejemplo, la superficie del lote: 87,64 ha ± 0,1), porque el catálogo puede reprocesarse.
 - La CI corre `pytest -m "not ee"`: no tiene credenciales de Earth Engine.
@@ -32,4 +32,5 @@ Los resultados satelitales también se validan **a ojo y con criterio agronómic
 ## CI (GitHub Actions)
 - Python 3.13 → instala `requirements.txt` y `requirements-dev.txt` → `pytest -m "not ee"`.
 - Desde la Etapa 6, además: Maven con Testcontainers.
+- Desde la Etapa 7, además: construye las imágenes de Docker y levanta la base y la API con Compose.
 - Un paso se cierra solo con **push hecho y CI verde**.

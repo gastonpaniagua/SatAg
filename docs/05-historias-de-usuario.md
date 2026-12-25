@@ -23,9 +23,9 @@ Los criterios de las etapas 3 en adelante se refinan al arrancar cada etapa.
 | HU-15 | Registro e inicio de sesión | Alta | M | 6 | Hecha |
 | HU-16 | Gestionar establecimientos | Alta | S | 6 | Hecha |
 | HU-17 | Gestionar lotes con su polígono | Alta | M | 6 | Hecha |
-| HU-18 | Pedir un análisis por rango de fechas | Alta | S | 7 | Pendiente |
-| HU-19 | Procesamiento de pedidos por el worker | Alta | L | 7 | Pendiente |
-| HU-20 | Sistema completo con Docker | Alta | M | 7 | Pendiente |
+| HU-18 | Pedir un análisis por rango de fechas | Alta | S | 7 | Hecha |
+| HU-19 | Procesamiento de pedidos por el worker | Alta | L | 7 | Hecha |
+| HU-20 | Sistema completo con Docker | Alta | M | 7 | Hecha |
 | HU-21 | Ver los lotes en un mapa | Alta | M | 8 | Pendiente |
 | HU-22 | Dibujar un lote en el mapa | Alta | M | 8 | Pendiente |
 | HU-23 | Superponer NDVI y zonas en el mapa | Alta | M | 8 | Pendiente |
@@ -178,7 +178,7 @@ Como asesor, quiero que no se analicen imágenes con el lote casi tapado, para n
 - CA1: Cada zona es un polígono, con su superficie en ha y su NDVI medio.
 
 **Cobertura (cerrada 2026-12-23):**
-- CA1: contorno, huecos, NDVI medio y GeoJSON en `tests/test_poligonos.py` (CI); superficie y ubicación reales en `tests/test_poligonos_ee.py` (solo local) y CP-HU11-01. La validez con PostGIS real se prueba en la Etapa 7, cuando se cree la tabla `zona_anomala`.
+- CA1: contorno, huecos, NDVI medio y GeoJSON en `tests/test_poligonos.py` (CI); superficie y ubicación reales en `tests/test_poligonos_ee.py` (solo local) y CP-HU11-01. Validez con PostGIS real, con zonas al azar y huecos, en `tests/test_worker_analisis.py` (CI).
 
 ### HU-12 — Tamaño mínimo de zona
 - CA1: Las zonas menores al tamaño mínimo (justificado) se descartan.
@@ -223,12 +223,27 @@ Como asesor, quiero que no se analicen imágenes con el lote casi tapado, para n
 ## Etapa 7 — Integración
 ### HU-18 — Pedir un análisis por rango de fechas
 - CA1: Crea una `solicitud_analisis` en estado `pendiente` (doc 04).
+
+**Cobertura (cerrada 2026-12-25):**
+- CA1: rango, avance y aislamiento entre usuarios en `backend/src/test/java/com/satag/backend/analisis/SolicitudesTests.java` y `SolicitudPedidoTests.java`; restricciones en `EsquemaAnalisisTests.java` (CI, PostGIS real); CP-HU18-01 y CP-HU18-02.
+
 ### HU-19 — Procesamiento de pedidos por el worker
 - CA1: Toma trabajos con `SKIP LOCKED`, con reintentos y rescate según el doc 04.
 - CA2: Guarda el resultado en una sola transacción.
+- CA3: La API entrega los análisis de un lote, con sus estadísticas, zonas y mapa.
+
+**Cobertura (cerrada 2026-12-25):**
+- CA1: dos conexiones a la vez, reintentos y rescate en `tests/test_worker.py` (CI, PostGIS real); CP-HU19-01 y CP-HU19-02.
+- CA2: `tests/test_worker_analisis.py` (CI, PostGIS real) y CP-HU19-03.
+- CA3: `backend/src/test/java/com/satag/backend/analisis/ResultadosTests.java` (CI, PostGIS real), con el aislamiento entre usuarios, y CP-HU19-03.
+
 ### HU-20 — Sistema completo con Docker
 - CA1: `docker compose up` levanta la base, el backend y el worker.
 - CA2: El worker usa una cuenta de servicio cuya clave no está en el repositorio.
+
+**Cobertura (cerrada 2026-12-25):**
+- CA1: la CI construye las imágenes y levanta la base y la API; el sistema completo, con el worker, en CP-HU20-01 (la CI no tiene clave de Earth Engine).
+- CA2: lectura de la clave en `tests/test_conexion.py` (CI) y CP-HU20-02.
 
 ## Etapa 8 — Frontend
 ### HU-21 — Ver los lotes en un mapa

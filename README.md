@@ -8,7 +8,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 
 ## Estado actual
 
-✅ **Etapa 6 cerrada:** API con registro e inicio de sesión, establecimientos y lotes con su polígono, guardados en PostGIS. Cada usuario accede solo a sus datos. Sigue la integración con el análisis en Python.
+✅ **Etapa 7 cerrada:** se pide el análisis de un lote por la API y un worker en Python lo procesa con Earth Engine. Las estadísticas, las zonas y el mapa quedan disponibles en la API, y todo se levanta con Docker Compose. Sigue el frontend.
 
 | Funcionalidad | Estado |
 |---|---|
@@ -22,7 +22,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 | Análisis temporal | Hecha (serie del NDVI medio y mapa de diferencias) |
 | Mapa interactivo | Pendiente |
 | Backend (Spring Boot + PostGIS) | Hecha (usuarios, establecimientos y lotes) |
-| Integración del backend con el análisis | Pendiente |
+| Integración del backend con el análisis | Hecha (worker en Python, con cola en PostGIS) |
 | Frontend (React + Leaflet) | Pendiente |
 | Informes | Pendiente |
 
@@ -42,10 +42,24 @@ SatAg/
 │   ├── src/satag/      # Paquete satag: módulos y scripts
 │   └── tests/          # Tests (pytest) y fixtures
 ├── data/               # Geometrías de lotes (GeoJSON)
-└── docs/               # Documentación y decisiones técnicas
+├── docs/               # Documentación y decisiones técnicas
+└── docker-compose.yml  # Sistema completo: base, API y worker
 ```
 
 ## Cómo ejecutarlo
+
+### Sistema completo con Docker
+
+Requisitos: Docker y una [cuenta de servicio de Google](docs/02-integraciones-y-costos.md#credenciales) con acceso a Earth Engine.
+
+```powershell
+Copy-Item .env.example .env   # completar la contraseña, el proyecto y la ruta de la clave
+docker compose up --build
+```
+
+La API queda en http://localhost:8081 (se cambia con `PUERTO_API`). Los datos se conservan al apagarla; `docker compose down -v` los borra.
+
+### Análisis desde la consola
 
 Requisitos: Python 3.13 y una cuenta de Google Earth Engine con un proyecto de Google Cloud registrado para uso no comercial.
 
@@ -90,6 +104,11 @@ Requisitos: Java 21 y Docker en ejecución. Desde `backend`:
 | `GET`, `PUT` y `DELETE` de `/api/establecimientos/{id}` | Ver, editar y borrar uno |
 | `GET` y `POST` de `/api/establecimientos/{id}/lotes` | Listar y crear lotes (polígono en GeoJSON) |
 | `GET`, `PUT` y `DELETE` de `/api/lotes/{id}` | Ver, editar y borrar uno |
+| `GET` y `POST` de `/api/lotes/{id}/solicitudes` | Listar y pedir análisis por rango de fechas |
+| `GET /api/solicitudes/{id}` | Ver el avance de un pedido |
+| `GET /api/lotes/{id}/analisis` | Análisis del lote por fecha, con sus estadísticas |
+| `GET /api/analisis/{id}/zonas` | Zonas anómalas, en GeoJSON |
+| `GET /api/analisis/{id}/mapa` | Mapa NDVI, en PNG |
 
 La sesión usa una cookie `HttpOnly`. Los pedidos que modifican datos tienen que enviar el valor de la cookie `XSRF-TOKEN` en el encabezado `X-XSRF-TOKEN`.
 
@@ -97,7 +116,7 @@ La sesión usa una cookie `HttpOnly`. Los pedidos que modifican datos tienen que
 
 | Comando | Qué corre |
 |---|---|
-| `python -m pytest` | Todos los tests; los de Earth Engine en vivo (`ee`) se saltean si no hay `EE_PROJECT` |
+| `python -m pytest` | Todos los tests; los de la base (`postgis`) necesitan Docker y los de Earth Engine en vivo (`ee`) se saltean si no hay `EE_PROJECT` |
 | `python -m pytest -m "not ee"` | Solo los tests sin Earth Engine (lo que corre la CI) |
 | `python -m pytest -m ee` | Solo los tests contra Earth Engine en vivo |
 | `.\mvnw verify` (desde `backend`) | Los tests del backend contra PostGIS real (Testcontainers) |
@@ -106,7 +125,8 @@ La sesión usa una cookie `HttpOnly`. Los pedidos que modifican datos tienen que
 
 - **Procesamiento:** Python 3.13, Earth Engine Python API, NumPy, Matplotlib
 - **Backend:** Java 21, Spring Boot 4.2, Flyway, PostgreSQL 17 + PostGIS 3.7, Testcontainers
-- **Previstas:** React + Leaflet, Docker Compose
+- **Integración:** psycopg, Docker Compose
+- **Previstas:** React + Leaflet
 
 ## Documentación
 

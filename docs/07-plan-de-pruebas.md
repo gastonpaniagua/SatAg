@@ -315,3 +315,59 @@ Formato: **CP-HUxx-nn** · Cubre · Precondiciones · Pasos · Resultado esperad
 - **Esperado:** 201 con el polígono y una superficie de 87,64 ha (± 0,1); 400 con el error en `geometria`; 404 para Beto.
 - **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): superficie de 87,58 ha. La diferencia con Earth Engine está explicada en las limitaciones del doc 00.
 - **Estado:** Pasó · **Fecha:** 2026-12-23
+
+## Etapa 7
+
+**Precondiciones comunes:** Docker en ejecución, `.env` completo con la clave de la cuenta de servicio y el sistema levantado con `docker compose up --build` (base vacía). La API se usa como en la Etapa 6. Los casos se corrieron en un proyecto de Compose aparte (`-p satagprueba`), para no mezclar datos.
+
+### CP-HU18-01 — Pedir un análisis y ver su avance
+- **Cubre:** HU-18 CA1.
+- **Pasos:** `POST /api/lotes/{id}/solicitudes` del lote real, del 2026-09-01 al 2026-09-30; repetir `GET /api/solicitudes/{id}` hasta que termine; `GET /api/lotes/{id}/analisis`.
+- **Esperado:** 201 en estado `pendiente`; después `hecha` con 8 imágenes, e `imagenesTerminadas` sube hasta 8. Las 8 fechas son las de CP-HU02-01.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): 4 fechas en `hecho` (02, 15, 22 y 25/09) y 4 en `sin_datos` (05, 10, 20 y 30/09).
+- **Estado:** Pasó · **Fecha:** 2026-12-25
+
+### CP-HU18-02 — Pedidos que no corresponden
+- **Cubre:** HU-18 CA1.
+- **Pasos:** pedir con la fecha inicial posterior a la final, con una fecha final futura y con un rango de más de 366 días; con otro usuario, pedir sobre el lote de Ana y ver su solicitud.
+- **Esperado:** 400 en los tres primeros, con el motivo en `errores`; 404 para el otro usuario; ninguna solicitud guardada.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-25
+
+### CP-HU19-01 — Dos workers a la vez
+- **Cubre:** HU-19 CA1.
+- **Pasos:** levantar con `--scale worker=2`; pedir septiembre de 2026 en los dos lotes; revisar `docker compose logs worker`.
+- **Esperado:** los dos workers procesan imágenes y ninguna aparece dos veces; todos los análisis terminan en el primer intento.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): 16 análisis en 87 segundos, 7 de un worker y 9 del otro.
+- **Estado:** Pasó · **Fecha:** 2026-12-25
+
+### CP-HU19-02 — Worker cortado a la mitad
+- **Cubre:** HU-19 CA1.
+- **Pasos:**
+  1. Pedir una fecha y cortar los workers con `docker kill` mientras el análisis está `en_proceso`.
+  2. Volver a arrancar un worker y ver el estado.
+  3. En la base, adelantar 31 minutos `iniciado_en`, para no esperar el tiempo real.
+- **Esperado:** (2) sigue `en_proceso`: todavía no pasaron 30 minutos. (3) el worker lo rescata y termina en `hecho`, en el segundo intento y con un solo resultado.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-25
+
+### CP-HU19-03 — Mismo resultado que el comando
+- **Cubre:** HU-19 CA2 y CA3.
+- **Pasos:** ver en la API el resultado, las zonas y el mapa del lote real del 02/09/2026, y compararlos con `python -m satag.analizar_ndvi ..\data\lote-arroyo-cabral-01.geojson --fecha 2026-09-02`.
+- **Esperado:** misma imagen, estadísticas, zonas y mapa.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): NDVI medio 0,841, dos zonas bajas de 0,90 y 0,48 ha, y los mapas son iguales píxel a píxel.
+- **Estado:** Pasó · **Fecha:** 2026-12-25
+
+### CP-HU20-01 — Levantar todo y conservar los datos
+- **Cubre:** HU-20 CA1.
+- **Pasos:** `docker compose up`; después, `docker compose down` y otra vez `up`.
+- **Esperado:** la base y la API quedan `healthy` y el worker informa "Worker listo". Al volver a levantar, siguen el usuario y sus análisis.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-25
+
+### CP-HU20-02 — La clave no se filtra
+- **Cubre:** HU-20 CA2.
+- **Pasos:** buscar el identificador de la clave en todo el historial de git y en los archivos de las dos imágenes; comprobar que git ignora `.env`; ver con qué cuenta se conecta el worker.
+- **Esperado:** ninguna aparición; `.env` ignorado; el worker usa la cuenta de servicio `satag-worker`.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston).
+- **Estado:** Pasó · **Fecha:** 2026-12-25
