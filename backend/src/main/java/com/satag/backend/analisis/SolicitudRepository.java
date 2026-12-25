@@ -18,7 +18,7 @@ class SolicitudRepository {
 			+ IMAGENES + ") AS imagenes, "
 			+ IMAGENES + " AND a.estado IN ('hecho', 'sin_datos', 'error')) AS imagenes_terminadas";
 
-	private static final String LOTE_DEL_USUARIO = "lote l JOIN establecimiento e "
+	static final String LOTE_DEL_USUARIO = "lote l JOIN establecimiento e "
 			+ "ON e.id = l.establecimiento_id AND e.usuario_id = :usuarioId";
 
 	private final JdbcClient jdbc;
