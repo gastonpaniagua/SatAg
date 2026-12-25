@@ -27,7 +27,7 @@ const avanzar = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 const pedidos = () => screen.queryAllByRole('listitem').map((item) => item.textContent)
 
 async function mostrar() {
-  render(<Solicitudes loteId={10} alMostrar={() => {}} />)
+  render(<Solicitudes loteId={10} alInformar={() => {}} alMostrar={() => {}} />)
   await avanzar(0)
 }
 

@@ -30,7 +30,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-const mostrar = () => render(<Lotes establecimientoId={1}>{null}</Lotes>)
+const mostrar = () => render(<Lotes establecimiento={{ id: 1, nombre: 'La Juanita', localidad: 'Arroyo Cabral' }}>{null}</Lotes>)
 const tocar = async (nombre: string | RegExp) => userEvent.click(await screen.findByRole('button', { name: nombre }))
 const contornos = () => [...document.querySelectorAll('path.leaflet-interactive')]
 const vertices = () => [...document.querySelectorAll('.marker-icon:not(.marker-icon-middle):not(.cursor-marker)')]

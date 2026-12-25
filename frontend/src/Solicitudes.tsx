@@ -3,6 +3,7 @@ import { ErrorApi, listarSolicitudes, mensajeDe, pedirAnalisis, type Solicitud }
 import { Campo } from './Campo'
 import { EstadoCarga } from './EstadoCarga'
 import { fechaLegible } from './formato'
+import type { DatosInforme } from './Informe'
 import { Resultados, type Vista } from './Resultados'
 import { useCarga } from './useCarga'
 
@@ -16,10 +17,11 @@ interface Props {
   loteId: number
   /** Recibe lo que hay que dibujar en el mapa, o undefined si no hay nada. */
   alMostrar: (vista?: Vista) => void
+  alInformar: (datos: DatosInforme) => void
 }
 
 /** Pide análisis para un lote, muestra el avance de cada pedido y sus resultados. */
-export function Solicitudes({ loteId, alMostrar }: Props) {
+export function Solicitudes({ loteId, alMostrar, alInformar }: Props) {
   const cargar = useCallback(() => listarSolicitudes(loteId), [loteId])
   const { datos: solicitudes, error, reintentar } = useCarga(cargar)
 
@@ -49,7 +51,7 @@ export function Solicitudes({ loteId, alMostrar }: Props) {
           ))}
         </ul>
       )}
-      {terminadas > 0 && <Resultados loteId={loteId} version={terminadas} alMostrar={alMostrar} />}
+      {terminadas > 0 && <Resultados loteId={loteId} version={terminadas} alMostrar={alMostrar} alInformar={alInformar} />}
     </section>
   )
 }

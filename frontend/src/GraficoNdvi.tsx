@@ -11,7 +11,8 @@ interface Props {
   /** En orden de fecha. */
   puntos: Punto[]
   elegidoId: number
-  alElegir: (id: number) => void
+  /** Si falta, el gráfico es fijo. */
+  alElegir?: (id: number) => void
 }
 
 const ANCHO = 300
@@ -69,7 +70,7 @@ export function GraficoNdvi({ puntos, elegidoId, alElegir }: Props) {
         ))}
         <circle className="punto elegido" cx={elegida.x} cy={elegida.y} r={5.5} />
         {/* Cada fecha responde en toda la franja que tiene más cerca: los puntos solos son difíciles de acertar. */}
-        {marcas.map((marca, i) => {
+        {alElegir && marcas.map((marca, i) => {
           const desde = i === 0 ? 0 : (marcas[i - 1]!.x + marca.x) / 2
           const hasta = i === marcas.length - 1 ? ANCHO : (marca.x + marcas[i + 1]!.x) / 2
           return (

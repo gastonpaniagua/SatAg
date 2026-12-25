@@ -49,7 +49,7 @@ test('muestra los lotes con su superficie y los encuadra a todos en el mapa', as
 
   expect((await boton(/Norte/)).textContent).toBe('Norte87,58 ha')
   expect((await boton(/Sur/)).textContent).toBe('Sur1.204,00 ha')
-  expect(contornos()).toHaveLength(2)
+  await waitFor(() => expect(contornos()).toHaveLength(2))
   expect(encuadres).toEqual(['-63.45,-32.60,-63.40,-32.52'])
 })
 
@@ -72,6 +72,7 @@ test('también se elige tocando el lote en el mapa', async () => {
   render(<Establecimientos />)
   const sur = await boton(/Sur/)
 
+  await waitFor(() => expect(contornos()).toHaveLength(2))
   fireEvent.click(contornos()[1]!)
 
   await waitFor(() => expect(sur.getAttribute('aria-pressed')).toBe('true'))

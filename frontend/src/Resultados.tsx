@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { listarAnalisis, listarZonas, type Resultado, type Zonas } from './api'
+import { listarAnalisis, listarZonas, type Analisis, type Resultado, type Zona, type Zonas } from './api'
 import { EstadoCarga } from './EstadoCarga'
-import { decimal, fechaLegible, horaUtc, porcentaje } from './formato'
+import { fechaLegible } from './formato'
 import { GraficoNdvi } from './GraficoNdvi'
-import { describirZona, ESCALA_NDVI, ESTILO_ZONA } from './ndvi'
+import type { DatosInforme, Hecho } from './Informe'
+import { atribucion, AvisoNdvi, Escala, Estadisticas, Faltantes, ListaZonas } from './PartesResultado'
 import { useCarga } from './useCarga'
 
 /** Lo que se dibuja en el mapa. Las zonas llegan después que el resto. */
@@ -19,10 +20,11 @@ interface Props {
   /** Cuando cambia hay imágenes nuevas, y se vuelve a pedir la lista. */
   version: number
   alMostrar: (vista?: Vista) => void
+  alInformar: (datos: DatosInforme) => void
 }
 
 /** Elige una fecha analizada y muestra su resultado. Empieza por la más reciente. */
-export function Resultados({ loteId, version, alMostrar }: Props) {
+export function Resultados({ loteId, version, alMostrar, alInformar }: Props) {
   const cargar = useCallback(() => listarAnalisis(loteId), [loteId, version])
   const { datos: analisis, error, reintentar } = useCarga(cargar)
   const [elegidoId, setElegidoId] = useState<number>()
@@ -31,8 +33,12 @@ export function Resultados({ loteId, version, alMostrar }: Props) {
     return <EstadoCarga error={error} reintentar={reintentar} />
   }
   const hechos = analisis.flatMap(({ id, fecha, resultado }) => (resultado ? [{ id, fecha, resultado }] : []))
-  const descartadas = analisis.filter(({ estado }) => estado === 'sin_datos').length
-  const fallidas = analisis.filter(({ estado }) => estado === 'error').length
+  const contar = (...estados: Analisis['estado'][]) => analisis.filter(({ estado }) => estados.includes(estado)).length
+  const faltantes = [
+    { motivo: 'Imágenes descartadas por nubes', cantidad: contar('sin_datos') },
+    { motivo: 'Imágenes que no se pudieron analizar', cantidad: contar('error') },
+    { motivo: 'Imágenes todavía en análisis', cantidad: contar('pendiente', 'en_proceso') },
+  ].filter(({ cantidad }) => cantidad > 0)
   const elegido = hechos.find(({ id }) => id === elegidoId) ?? hechos.at(-1)
 
   return (
@@ -57,23 +63,26 @@ export function Resultados({ loteId, version, alMostrar }: Props) {
               ))}
             </select>
           </label>
-          <Detalle key={elegido.id} analisisId={elegido.id} fecha={elegido.fecha} resultado={elegido.resultado} alMostrar={alMostrar} />
+          <Detalle
+            key={elegido.id}
+            hecho={elegido}
+            alMostrar={alMostrar}
+            alInformar={(zonas) => alInformar({ elegido, zonas, hechos, faltantes })}
+          />
         </>
       )}
-      {descartadas > 0 && <small>Imágenes descartadas por nubes: {descartadas}</small>}
-      {fallidas > 0 && <small>Imágenes que no se pudieron analizar: {fallidas}</small>}
+      <Faltantes faltantes={faltantes} />
     </div>
   )
 }
 
 interface PropsDetalle {
-  analisisId: number
-  fecha: string
-  resultado: Resultado
+  hecho: Hecho
   alMostrar: (vista?: Vista) => void
+  alInformar: (zonas: Zona[]) => void
 }
 
-function Detalle({ analisisId, fecha, resultado, alMostrar }: PropsDetalle) {
+function Detalle({ hecho: { id: analisisId, fecha, resultado }, alMostrar, alInformar }: PropsDetalle) {
   const cargar = useCallback(() => listarZonas(analisisId), [analisisId])
   const { datos: zonas, error, reintentar } = useCarga(cargar)
 
@@ -84,55 +93,21 @@ function Detalle({ analisisId, fecha, resultado, alMostrar }: PropsDetalle) {
 
   return (
     <>
-      <div>
-        <strong>NDVI</strong>
-        <div className="escala" style={{ background: `linear-gradient(to right, ${ESCALA_NDVI.join(', ')})` }} />
-        <div className="escala-valores">
-          <span>0 o menos</span>
-          <span>0,5</span>
-          <span>1</span>
-        </div>
-      </div>
-      <dl>
-        <dt>Media</dt>
-        <dd>{decimal(resultado.ndviMedia)}</dd>
-        <dt>Mediana</dt>
-        <dd>{decimal(resultado.ndviP50)}</dd>
-        <dt>Desvío estándar</dt>
-        <dd>{decimal(resultado.ndviDesvio)}</dd>
-        <dt>Percentiles 10 y 90</dt>
-        <dd>
-          {decimal(resultado.ndviP10)} y {decimal(resultado.ndviP90)}
-        </dd>
-        <dt>Superficie sin nubes</dt>
-        <dd>{porcentaje(resultado.porcentajeValido)}</dd>
-        <dt>Hora de la imagen</dt>
-        <dd>{horaUtc(resultado.adquiridaEn)} UTC</dd>
-      </dl>
+      <Escala />
+      <Estadisticas resultado={resultado} />
       <div>
         <strong>Zonas distintas al resto del lote</strong>
-        {!zonas && <EstadoCarga error={error} reintentar={reintentar} />}
-        {zonas?.features.length === 0 && <p>No se encontraron.</p>}
-        {zonas && zonas.features.length > 0 && (
-          <ul aria-label="Zonas">
-            {zonas.features.map(({ properties: zona }) => (
-              <li key={zona.numero}>
-                <span
-                  className="trazo"
-                  style={{ borderColor: ESTILO_ZONA[zona.tipo].color, borderTopStyle: ESTILO_ZONA[zona.tipo].trazo ? 'dashed' : 'solid' }}
-                />
-                {describirZona(zona)}
-              </li>
-            ))}
-          </ul>
-        )}
+        {zonas ? <ListaZonas zonas={zonas.features} /> : <EstadoCarga error={error} reintentar={reintentar} />}
       </div>
-      <p className="aviso">
-        El NDVI muestra diferencias en la vegetación; no diagnostica su causa (enfermedad, plaga, nutrientes, agua u otra).
-      </p>
+      <AvisoNdvi />
       <small>
-        Contiene datos modificados de Copernicus Sentinel {fecha.slice(0, 4)}. Imagen {resultado.imagenId}
+        {atribucion([fecha])} Imagen {resultado.imagenId}
       </small>
+      {zonas && (
+        <button className="secundario" onClick={() => alInformar(zonas.features)}>
+          Ver informe
+        </button>
+      )}
     </>
   )
 }

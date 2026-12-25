@@ -35,7 +35,7 @@ export function Establecimientos() {
   }
   return (
     // key: al cambiar de establecimiento se empieza de cero, sin mostrar los lotes del anterior.
-    <Lotes key={elegido.id} establecimientoId={elegido.id}>
+    <Lotes key={elegido.id} establecimiento={elegido}>
       <label className="campo">
         Establecimiento
         <select value={elegido.id} onChange={(evento) => setElegidoId(Number(evento.target.value))}>

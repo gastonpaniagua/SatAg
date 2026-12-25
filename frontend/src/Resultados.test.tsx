@@ -58,7 +58,7 @@ afterEach(() => {
 })
 
 async function elegirNorte() {
-  render(<Lotes establecimientoId={1}>{null}</Lotes>)
+  render(<Lotes establecimiento={{ id: 1, nombre: 'La Juanita', localidad: 'Arroyo Cabral' }}>{null}</Lotes>)
   await userEvent.click(await screen.findByRole('button', { name: /Norte/ }))
 }
 
@@ -164,7 +164,7 @@ test('las imágenes que se terminan de analizar aparecen solas, sin perder la fe
   })
   vi.useFakeTimers()
   const avanzar = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-  render(<Lotes establecimientoId={1}>{null}</Lotes>)
+  render(<Lotes establecimiento={{ id: 1, nombre: 'La Juanita', localidad: 'Arroyo Cabral' }}>{null}</Lotes>)
   await avanzar(0)
   fireEvent.click(screen.getByRole('button', { name: /Norte/ }))
   await avanzar(0)
