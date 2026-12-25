@@ -3,10 +3,10 @@ import { ErrorApi, entrar, mensajeDe, registrarse, type Usuario } from './api'
 import { Campo } from './Campo'
 
 /** Pantalla para entrar o crear una cuenta. */
-export function Acceso({ alEntrar }: { alEntrar: (usuario: Usuario | null) => void }) {
+export function Acceso({ alEntrar, aviso }: { alEntrar: (usuario: Usuario | null) => void; aviso: string }) {
   const [esRegistro, setEsRegistro] = useState(false)
   const [errores, setErrores] = useState<Record<string, string>>({})
-  const [mensaje, setMensaje] = useState('')
+  const [mensaje, setMensaje] = useState(aviso)
   const [enviando, setEnviando] = useState(false)
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {

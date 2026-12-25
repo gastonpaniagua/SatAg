@@ -4,6 +4,25 @@ export interface Usuario {
   nombre: string
 }
 
+export interface Establecimiento {
+  id: number
+  nombre: string
+  localidad: string | null
+}
+
+/** Polígono GeoJSON: cada punto es [longitud, latitud]. */
+export interface Poligono {
+  type: 'Polygon'
+  coordinates: [number, number][][]
+}
+
+export interface Lote {
+  id: number
+  nombre: string
+  geometria: Poligono
+  superficieHa: number
+}
+
 /** Respuesta de error de la API, con el motivo de cada campo cuando los datos son inválidos. */
 export class ErrorApi extends Error {
   readonly estado: number
@@ -21,6 +40,13 @@ const SIN_CONEXION = 'No se pudo conectar con el servidor. Probá de nuevo en un
 /** Texto para mostrarle al usuario ante cualquier falla. */
 export function mensajeDe(error: unknown): string {
   return error instanceof ErrorApi ? error.message : 'Ocurrió un error inesperado.'
+}
+
+let avisarSesionVencida = () => {}
+
+/** Registra qué hacer si la sesión vence mientras se usa la aplicación. */
+export function alVencerSesion(accion: () => void) {
+  avisarSesionVencida = accion
 }
 
 function tokenCsrf(): string {
@@ -50,6 +76,10 @@ async function pedir(metodo: string, ruta: string, cuerpo?: object): Promise<unk
     throw new ErrorApi(0, SIN_CONEXION)
   }
   if (!respuesta.ok) {
+    // En /api/sesion, un 401 es una respuesta esperable: no hay sesión, o la contraseña es incorrecta.
+    if (respuesta.status === 401 && ruta !== '/api/sesion') {
+      avisarSesionVencida()
+    }
     throw await leerError(respuesta)
   }
   return respuesta.status === 204 ? undefined : respuesta.json()
@@ -86,4 +116,16 @@ export async function registrarse(nombre: string, email: string, password: strin
 export async function salir(): Promise<Usuario | null> {
   await pedir('DELETE', '/api/sesion')
   return usuarioActual()
+}
+
+export async function listarEstablecimientos(): Promise<Establecimiento[]> {
+  return (await pedir('GET', '/api/establecimientos')) as Establecimiento[]
+}
+
+export async function crearEstablecimiento(nombre: string, localidad: string): Promise<Establecimiento> {
+  return (await pedir('POST', '/api/establecimientos', { nombre, localidad })) as Establecimiento
+}
+
+export async function listarLotes(establecimientoId: number): Promise<Lote[]> {
+  return (await pedir('GET', `/api/establecimientos/${establecimientoId}/lotes`)) as Lote[]
 }

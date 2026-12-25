@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import { mensajeDe, salir, usuarioActual, type Usuario } from './api'
+import { alVencerSesion, mensajeDe, salir, usuarioActual, type Usuario } from './api'
 import { Acceso } from './Acceso'
+import { Establecimientos } from './Establecimientos'
 
 export function App() {
   // undefined: todavía no se sabe si hay una sesión abierta.
   const [usuario, setUsuario] = useState<Usuario | null>()
   const [error, setError] = useState('')
+  const [vencida, setVencida] = useState(false)
 
   const actualizar = useCallback(async (pedido: () => Promise<Usuario | null>) => {
     setError('')
+    setVencida(false)
     try {
       setUsuario(await pedido())
     } catch (e) {
@@ -18,6 +21,10 @@ export function App() {
 
   useEffect(() => {
     void actualizar(usuarioActual)
+    alVencerSesion(() => {
+      setUsuario(null)
+      setVencida(true)
+    })
   }, [actualizar])
 
   if (usuario === undefined) {
@@ -35,10 +42,10 @@ export function App() {
     )
   }
   if (usuario === null) {
-    return <Acceso alEntrar={setUsuario} />
+    return <Acceso alEntrar={setUsuario} aviso={vencida ? 'Tu sesión venció. Volvé a entrar.' : ''} />
   }
   return (
-    <>
+    <div className="pantalla">
       <header className="barra">
         <strong>SatAg</strong>
         <span>{usuario.nombre}</span>
@@ -48,9 +55,8 @@ export function App() {
       </header>
       <main>
         {error && <p role="alert">{error}</p>}
-        <h1>Hola, {usuario.nombre}</h1>
-        <p>Acá vas a ver tus lotes en el mapa.</p>
+        <Establecimientos />
       </main>
-    </>
+    </div>
   )
 }

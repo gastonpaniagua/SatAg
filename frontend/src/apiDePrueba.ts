@@ -7,7 +7,10 @@ export interface Pedido {
   cuerpo: unknown
 }
 
-type Respuesta = [estado: number, cuerpo?: unknown]
+/** Un pedido que nunca termina, para ver qué se muestra mientras tanto. */
+export const EN_CURSO = 'en curso'
+
+type Respuesta = [estado: number, cuerpo?: unknown] | typeof EN_CURSO
 
 /**
  * Reemplaza fetch por respuestas fijas, en orden, para cada "MÉTODO /ruta". La última se repite.
@@ -29,7 +32,11 @@ export function simularApi(respuestas: Record<string, Respuesta[]>): Record<stri
       tipo: encabezados.get('Content-Type'),
       cuerpo: cuerpo instanceof URLSearchParams ? Object.fromEntries(cuerpo) : cuerpo && JSON.parse(String(cuerpo)),
     })
-    const [estado, respuesta] = cola.length > 1 ? cola.shift()! : cola[0]!
+    const proxima = cola.length > 1 ? cola.shift()! : cola[0]!
+    if (proxima === EN_CURSO) {
+      return new Promise<Response>(() => {})
+    }
+    const [estado, respuesta] = proxima
     return new Response(respuesta === undefined ? null : JSON.stringify(respuesta), { status: estado })
   })
   return pedidos
