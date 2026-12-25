@@ -331,3 +331,61 @@ select {
   width: 100%;
   padding-inline: 0.35rem;
 }
+
+.resultados {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--borde);
+}
+
+.resultados dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 1rem;
+}
+
+.resultados dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.resultados small {
+  color: var(--texto-suave);
+}
+
+.escala {
+  height: 0.75rem;
+  border: 1px solid var(--borde);
+}
+
+.escala-valores {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+/* Muestra del trazo con que se dibuja cada zona en el mapa. */
+.trazo {
+  display: inline-block;
+  width: 1.5rem;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+  border-top: 3px solid;
+}
+
+/* Cada píxel del satélite se ve como un cuadrado de 10 m, sin suavizar. */
+.ndvi {
+  image-rendering: pixelated;
+}
+
+.resultados small {
+  overflow-wrap: anywhere;
+}
+
+/* Borde claro: una zona de NDVI alto cae sobre el verde más oscuro, donde el azul no se distingue. */
+.zona {
+  filter: drop-shadow(0 0 1px white) drop-shadow(0 0 1px white);
+}

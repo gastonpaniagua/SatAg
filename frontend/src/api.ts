@@ -35,6 +35,40 @@ export interface Solicitud {
   imagenesTerminadas: number
 }
 
+/** Lo que se midió en una imagen de un lote. */
+export interface Resultado {
+  imagenId: string
+  adquiridaEn: string
+  porcentajeValido: number
+  ndviMedia: number
+  ndviDesvio: number
+  ndviP10: number
+  ndviP50: number
+  ndviP90: number
+  zonas: number
+  limitesMapa: { sur: number; oeste: number; norte: number; este: number }
+}
+
+export interface Analisis {
+  id: number
+  fecha: string
+  /** 'sin_datos': las nubes no dejaron ver lo suficiente. */
+  estado: 'pendiente' | 'en_proceso' | 'hecho' | 'sin_datos' | 'error'
+  /** Solo si el estado es 'hecho'. */
+  resultado: Resultado | null
+}
+
+export interface Zona {
+  type: 'Feature'
+  properties: { numero: number; tipo: 'baja' | 'alta'; superficieHa: number; ndviMedia: number }
+  geometry: Poligono
+}
+
+export interface Zonas {
+  type: 'FeatureCollection'
+  features: Zona[]
+}
+
 /** Respuesta de error de la API, con el motivo de cada campo cuando los datos son inválidos. */
 export class ErrorApi extends Error {
   readonly estado: number
@@ -162,3 +196,13 @@ export async function pedirAnalisis(loteId: number, desde: string, hasta: string
   // Una fecha sin completar viaja vacía: se omite para que la API diga cuál falta.
   await pedir('POST', `/api/lotes/${loteId}/solicitudes`, { desde: desde || undefined, hasta: hasta || undefined })
 }
+
+export async function listarAnalisis(loteId: number): Promise<Analisis[]> {
+  return (await pedir('GET', `/api/lotes/${loteId}/analisis`)) as Analisis[]
+}
+
+export async function listarZonas(analisisId: number): Promise<Zonas> {
+  return (await pedir('GET', `/api/analisis/${analisisId}/zonas`)) as Zonas
+}
+
+export const urlDelMapa = (analisisId: number) => `/api/analisis/${analisisId}/mapa`

@@ -3,11 +3,11 @@ import { AccionesLote } from './AccionesLote'
 import { listarLotes, type Lote, type Poligono } from './api'
 import { EstadoCarga } from './EstadoCarga'
 import { FormularioLote, type Edicion } from './FormularioLote'
+import { hectareas } from './formato'
 import { Mapa } from './Mapa'
+import type { Vista } from './Resultados'
 import { Solicitudes } from './Solicitudes'
 import { useCarga } from './useCarga'
-
-const HECTAREAS = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 /** Lista y mapa de los lotes de un establecimiento. 'children' va arriba de la lista. */
 export function Lotes({ establecimientoId, children }: { establecimientoId: number; children: ReactNode }) {
@@ -15,6 +15,7 @@ export function Lotes({ establecimientoId, children }: { establecimientoId: numb
   const { datos: lotes, setDatos, error, reintentar } = useCarga(cargar)
   const [elegidoId, setElegidoId] = useState<number>()
   const [edicion, setEdicion] = useState<Edicion>()
+  const [vista, setVista] = useState<Vista>()
 
   // Estable entre dibujos: si cambiara, el mapa reiniciaría el trazo en curso.
   const alDibujar = useCallback((geometria: Poligono) => setEdicion((actual) => actual && { ...actual, geometria }), [])
@@ -57,7 +58,7 @@ export function Lotes({ establecimientoId, children }: { establecimientoId: numb
                     onClick={() => setElegidoId(lote.id === elegidoId ? undefined : lote.id)}
                   >
                     <span>{lote.nombre}</span>
-                    <span>{HECTAREAS.format(lote.superficieHa)} ha</span>
+                    <span>{hectareas(lote.superficieHa)}</span>
                   </button>
                   {lote.id === elegidoId && (
                     <>
@@ -66,7 +67,7 @@ export function Lotes({ establecimientoId, children }: { establecimientoId: numb
                         alEditar={() => setEdicion({ lote, geometria: lote.geometria, trazo: 0 })}
                         alBorrar={() => borrado(lote.id)}
                       />
-                      <Solicitudes loteId={lote.id} />
+                      <Solicitudes loteId={lote.id} alMostrar={setVista} />
                     </>
                   )}
                 </li>
@@ -76,7 +77,14 @@ export function Lotes({ establecimientoId, children }: { establecimientoId: numb
           </>
         )}
       </section>
-      <Mapa lotes={lotes ?? []} elegidoId={elegidoId} alElegir={setElegidoId} edicion={edicion} alDibujar={alDibujar} />
+      <Mapa
+        lotes={lotes ?? []}
+        elegidoId={elegidoId}
+        alElegir={setElegidoId}
+        edicion={edicion}
+        alDibujar={alDibujar}
+        vista={vista}
+      />
     </div>
   )
 }

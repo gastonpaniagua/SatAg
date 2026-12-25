@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ErrorApi, listarSolicitudes, mensajeDe, pedirAnalisis, type Solicitud } from './api'
 import { Campo } from './Campo'
 import { EstadoCarga } from './EstadoCarga'
+import { fechaLegible } from './formato'
+import { Resultados, type Vista } from './Resultados'
 import { useCarga } from './useCarga'
 
 const CADA_MS = 5000
@@ -9,10 +11,15 @@ const DIA_MS = 24 * 60 * 60 * 1000
 
 /** Fecha en UTC como AAAA-MM-DD, igual que las imágenes y la API. */
 const fechaUtc = (ms: number) => new Date(ms).toISOString().slice(0, 10)
-const legible = (fecha: string) => fecha.split('-').reverse().join('/')
 
-/** Pide análisis para un lote y muestra el avance de cada pedido. */
-export function Solicitudes({ loteId }: { loteId: number }) {
+interface Props {
+  loteId: number
+  /** Recibe lo que hay que dibujar en el mapa, o undefined si no hay nada. */
+  alMostrar: (vista?: Vista) => void
+}
+
+/** Pide análisis para un lote, muestra el avance de cada pedido y sus resultados. */
+export function Solicitudes({ loteId, alMostrar }: Props) {
   const cargar = useCallback(() => listarSolicitudes(loteId), [loteId])
   const { datos: solicitudes, error, reintentar } = useCarga(cargar)
 
@@ -25,6 +32,8 @@ export function Solicitudes({ loteId }: { loteId: number }) {
     }
   }, [seguir, solicitudes, error, reintentar])
 
+  const terminadas = solicitudes?.reduce((total, s) => total + s.imagenesTerminadas, 0) ?? 0
+
   return (
     <section className="solicitudes" aria-label="Análisis">
       <h2>Análisis</h2>
@@ -34,12 +43,13 @@ export function Solicitudes({ loteId }: { loteId: number }) {
         <ul aria-label="Pedidos">
           {solicitudes.map((solicitud) => (
             <li key={solicitud.id}>
-              {legible(solicitud.desde)} al {legible(solicitud.hasta)}
+              {fechaLegible(solicitud.desde)} al {fechaLegible(solicitud.hasta)}
               <Avance solicitud={solicitud} />
             </li>
           ))}
         </ul>
       )}
+      {terminadas > 0 && <Resultados loteId={loteId} version={terminadas} alMostrar={alMostrar} />}
     </section>
   )
 }

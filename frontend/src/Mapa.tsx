@@ -1,11 +1,13 @@
 import { latLngBounds, type LatLngBoundsExpression, type LatLngTuple } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useEffect, useMemo } from 'react'
-import { LayersControl, MapContainer, Polygon, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import { LayersControl, MapContainer, Pane, Polygon, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import type { Lote, Poligono } from './api'
+import { CapaNdvi, PANEL_NDVI } from './CapaNdvi'
 import { Dibujo } from './Dibujo'
 import type { Edicion } from './FormularioLote'
 import { aLatLng } from './geometria'
+import type { Vista } from './Resultados'
 
 /** Provincia de Córdoba: lo que se ve cuando todavía no hay lotes. */
 const CORDOBA: LatLngBoundsExpression = [
@@ -16,6 +18,8 @@ const CORDOBA: LatLngBoundsExpression = [
 // Colores que se distinguen sobre los dos fondos.
 const NORMAL = { color: '#22b8f0', weight: 3, fillOpacity: 0.1 }
 const ELEGIDO = { color: '#ff6b2c', weight: 4, fillOpacity: 0.1 }
+// Con el NDVI a la vista, el contorno no tapa los colores ni se confunde con una zona.
+const ELEGIDO_CON_NDVI = { color: '#ffffff', weight: 2, fillOpacity: 0 }
 
 interface Props {
   lotes: Lote[]
@@ -24,11 +28,15 @@ interface Props {
   /** El lote que se está dibujando o editando. Mientras tanto no se eligen otros. */
   edicion?: Edicion
   alDibujar: (geometria: Poligono) => void
+  /** Resultado del lote elegido. */
+  vista?: Vista
 }
 
-export function Mapa({ lotes, elegidoId, alElegir, edicion, alDibujar }: Props) {
+export function Mapa({ lotes, elegidoId, alElegir, edicion, alDibujar, vista }: Props) {
   const contornos = useMemo(() => lotes.map((lote) => ({ lote, puntos: aLatLng(lote.geometria) })), [lotes])
   const visibles = contornos.filter(({ lote }) => elegidoId === undefined || lote.id === elegidoId)
+
+  const estiloElegido = vista ? ELEGIDO_CON_NDVI : ELEGIDO
 
   return (
     <MapContainer className="mapa" bounds={CORDOBA}>
@@ -50,18 +58,21 @@ export function Mapa({ lotes, elegidoId, alElegir, edicion, alDibujar }: Props) 
           />
         </LayersControl.BaseLayer>
       </LayersControl>
+      {/* Entre el fondo (200) y los contornos (400). */}
+      <Pane name={PANEL_NDVI} style={{ zIndex: 300 }} />
       {contornos
         .filter(({ lote }) => lote.id !== edicion?.lote?.id)
         .map(({ lote, puntos }) => (
           <Polygon
             key={lote.id}
             positions={puntos}
-            pathOptions={lote.id === elegidoId ? ELEGIDO : NORMAL}
+            pathOptions={lote.id === elegidoId ? estiloElegido : NORMAL}
             eventHandlers={{ click: () => !edicion && alElegir(lote.id) }}
           >
             <Tooltip>{lote.nombre}</Tooltip>
           </Polygon>
         ))}
+      {vista && <CapaNdvi key={vista.analisisId} vista={vista} />}
       {edicion && (
         <Dibujo
           key={edicion.trazo}

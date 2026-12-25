@@ -6,6 +6,7 @@ import { Solicitudes } from './Solicitudes'
 
 const LISTA = 'GET /api/lotes/10/solicitudes'
 const PEDIR = 'POST /api/lotes/10/solicitudes'
+const SIN_RESULTADOS: Parameters<typeof simularApi>[0] = { 'GET /api/lotes/10/analisis': [[200, []]] }
 
 function solicitud(cambios: Partial<Solicitud>): Solicitud {
   const base = { id: 1, desde: '2026-01-05', hasta: '2026-02-28', errorMensaje: null, imagenes: 0, imagenesTerminadas: 0 }
@@ -26,7 +27,7 @@ const avanzar = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 const pedidos = () => screen.queryAllByRole('listitem').map((item) => item.textContent)
 
 async function mostrar() {
-  render(<Solicitudes loteId={10} />)
+  render(<Solicitudes loteId={10} alMostrar={() => {}} />)
   await avanzar(0)
 }
 
@@ -36,7 +37,7 @@ async function pedir() {
 }
 
 test('propone los últimos 90 días en UTC, y al pedir muestra el pedido nuevo', async () => {
-  const enviados = simularApi({ [LISTA]: [[200, []], [200, [solicitud({})]]], [PEDIR]: [[201, solicitud({})]] })
+  const enviados = simularApi({ ...SIN_RESULTADOS, [LISTA]: [[200, []], [200, [solicitud({})]]], [PEDIR]: [[201, solicitud({})]] })
   await mostrar()
   expect(pedidos()).toEqual([])
 
@@ -48,6 +49,7 @@ test('propone los últimos 90 días en UTC, y al pedir muestra el pedido nuevo',
 
 test('sigue el avance hasta terminar y después deja de consultar', async () => {
   const enviados = simularApi({
+    ...SIN_RESULTADOS,
     [LISTA]: [
       [200, [solicitud({})]],
       [200, [solicitud({ estado: 'en_proceso' })]],
@@ -75,6 +77,7 @@ test('sigue el avance hasta terminar y después deja de consultar', async () => 
 
 test('una consulta que falla avisa, conserva lo que se veía y sigue intentando', async () => {
   simularApi({
+    ...SIN_RESULTADOS,
     [LISTA]: [
       [200, [solicitud({})]],
       [500, { detail: 'Falló el servidor' }],
@@ -96,6 +99,7 @@ test('una consulta que falla avisa, conserva lo que se veía y sigue intentando'
 
 test('distingue un pedido sin imágenes de uno con error, y no los sigue consultando', async () => {
   const enviados = simularApi({
+    ...SIN_RESULTADOS,
     [LISTA]: [[200, [solicitud({ id: 2, estado: 'sin_imagenes' }), solicitud({ estado: 'error', errorMensaje: 'No se pudo completar' })]]],
   })
   await mostrar()
@@ -110,6 +114,7 @@ test('distingue un pedido sin imágenes de uno con error, y no los sigue consult
 
 test('si las fechas no sirven, muestra el motivo en su campo y permite corregir', async () => {
   const enviados = simularApi({
+    ...SIN_RESULTADOS,
     [LISTA]: [[200, []]],
     [PEDIR]: [[400, { detail: 'Hay datos inválidos', errores: { hasta: 'La fecha final es obligatoria' } }], [201, solicitud({})]],
   })
@@ -128,7 +133,7 @@ test('si las fechas no sirven, muestra el motivo en su campo y permite corregir'
 })
 
 test('al cerrar deja de consultar', async () => {
-  const enviados = simularApi({ [LISTA]: [[200, [solicitud({})]]] })
+  const enviados = simularApi({ ...SIN_RESULTADOS, [LISTA]: [[200, [solicitud({})]]] })
   await mostrar()
   expect(vi.getTimerCount()).toBeGreaterThan(0)
   cleanup()
