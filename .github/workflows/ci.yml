@@ -53,3 +53,23 @@ jobs:
       # Testcontainers usa el Docker que ya trae el runner.
       - name: Tests (con PostGIS real)
         run: sh mvnw -B verify
+
+  docker:
+    name: Docker Compose
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: solo-para-la-ci
+      EE_PROJECT: sin-earth-engine
+      EE_CLAVE_JSON: ./.env.example # la CI no tiene clave: el worker se construye, pero no se levanta
+    steps:
+      - name: Bajar el código
+        uses: actions/checkout@v7
+
+      - name: Construir las imágenes
+        run: docker compose build
+
+      - name: Levantar la base y la API
+        run: docker compose up --wait --wait-timeout 180 base backend
+
+      - name: La API responde
+        run: test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/api/establecimientos)" = 401
