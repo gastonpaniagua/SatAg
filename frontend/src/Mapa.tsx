@@ -3,6 +3,9 @@ import 'leaflet/dist/leaflet.css'
 import { useEffect, useMemo } from 'react'
 import { MapContainer, Polygon, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import type { Lote, Poligono } from './api'
+import { Dibujo } from './Dibujo'
+import type { Edicion } from './FormularioLote'
+import { aLatLng } from './geometria'
 
 /** Provincia de Córdoba: lo que se ve cuando todavía no hay lotes. */
 const CORDOBA: LatLngBoundsExpression = [
@@ -13,18 +16,16 @@ const CORDOBA: LatLngBoundsExpression = [
 const NORMAL = { color: '#1f6b3a', weight: 2, fillOpacity: 0.2 }
 const ELEGIDO = { color: '#c2410c', weight: 4, fillOpacity: 0.1 }
 
-/** GeoJSON usa [longitud, latitud]; Leaflet, [latitud, longitud]. */
-export function aLatLng(poligono: Poligono): LatLngTuple[][] {
-  return poligono.coordinates.map((anillo) => anillo.map(([lon, lat]) => [lat, lon]))
-}
-
 interface Props {
   lotes: Lote[]
   elegidoId?: number
   alElegir: (id: number) => void
+  /** El lote que se está dibujando o editando. Mientras tanto no se eligen otros. */
+  edicion?: Edicion
+  alDibujar: (geometria: Poligono) => void
 }
 
-export function Mapa({ lotes, elegidoId, alElegir }: Props) {
+export function Mapa({ lotes, elegidoId, alElegir, edicion, alDibujar }: Props) {
   const contornos = useMemo(() => lotes.map((lote) => ({ lote, puntos: aLatLng(lote.geometria) })), [lotes])
   const visibles = contornos.filter(({ lote }) => elegidoId === undefined || lote.id === elegidoId)
 
@@ -35,16 +36,26 @@ export function Mapa({ lotes, elegidoId, alElegir }: Props) {
         maxZoom={19}
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
       />
-      {contornos.map(({ lote, puntos }) => (
-        <Polygon
-          key={lote.id}
-          positions={puntos}
-          pathOptions={lote.id === elegidoId ? ELEGIDO : NORMAL}
-          eventHandlers={{ click: () => alElegir(lote.id) }}
-        >
-          <Tooltip>{lote.nombre}</Tooltip>
-        </Polygon>
-      ))}
+      {contornos
+        .filter(({ lote }) => lote.id !== edicion?.lote?.id)
+        .map(({ lote, puntos }) => (
+          <Polygon
+            key={lote.id}
+            positions={puntos}
+            pathOptions={lote.id === elegidoId ? ELEGIDO : NORMAL}
+            eventHandlers={{ click: () => !edicion && alElegir(lote.id) }}
+          >
+            <Tooltip>{lote.nombre}</Tooltip>
+          </Polygon>
+        ))}
+      {edicion && (
+        <Dibujo
+          key={edicion.trazo}
+          inicial={edicion.trazo === 0 ? edicion.lote?.geometria : undefined}
+          estilo={ELEGIDO}
+          alCambiar={alDibujar}
+        />
+      )}
       <Encuadre puntos={visibles.flatMap(({ puntos }) => puntos.flat())} />
     </MapContainer>
   )

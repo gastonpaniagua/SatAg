@@ -255,3 +255,36 @@ select {
 .mapa path:focus {
   outline: none;
 }
+
+.lado-a-lado {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.lado-a-lado > button {
+  flex: 1;
+}
+
+.peligro {
+  background: var(--error);
+  border-color: var(--error);
+}
+
+.peligro:hover {
+  background: #8c1d17;
+}
+
+.aviso {
+  padding: 0.6rem 0.75rem;
+  background: #fff4d6;
+  border-left: 4px solid #b7791f;
+}
+
+.panel .tarjeta {
+  width: 100%;
+}
+
+.opcion + [role='group'] {
+  margin-top: 0.5rem;
+}

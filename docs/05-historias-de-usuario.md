@@ -247,10 +247,21 @@ Como asesor, quiero que no se analicen imágenes con el lote casi tapado, para n
 
 ## Etapa 8 — Frontend
 ### HU-21 — Ver los lotes en un mapa
+- CA1: Muestra los lotes de un establecimiento con su nombre y superficie.
+- CA2: Al elegir un lote, el mapa se centra en él.
+
 ### HU-22 — Dibujar un lote en el mapa
+- CA1: Un lote se dibuja, se edita y se borra desde el mapa.
+- CA2: Si el polígono no es válido, explica por qué.
+- CA3: Avisa antes de una acción que borra análisis.
+
 ### HU-23 — Superponer NDVI y zonas en el mapa
+- CA1: Al elegir una fecha se ven el NDVI, su leyenda, las zonas y las estadísticas.
+- CA2: Incluye el aviso de que el NDVI no diagnostica y la atribución a Copernicus.
+
 ### HU-24 — Gráfico de la serie temporal
-(Criterios a definir al arrancar la etapa.)
+- CA1: Muestra el NDVI medio por fecha, solo con imágenes válidas.
+- CA2: Al elegir un punto, el mapa muestra esa fecha.
 
 ## Etapa 9 — Informes y cierre
 ### HU-25 — Informe del lote

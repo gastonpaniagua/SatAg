@@ -129,3 +129,15 @@ export async function crearEstablecimiento(nombre: string, localidad: string): P
 export async function listarLotes(establecimientoId: number): Promise<Lote[]> {
   return (await pedir('GET', `/api/establecimientos/${establecimientoId}/lotes`)) as Lote[]
 }
+
+export async function crearLote(establecimientoId: number, nombre: string, geometria?: Poligono): Promise<Lote> {
+  return (await pedir('POST', `/api/establecimientos/${establecimientoId}/lotes`, { nombre, geometria })) as Lote
+}
+
+export async function editarLote(id: number, nombre: string, geometria?: Poligono): Promise<Lote> {
+  return (await pedir('PUT', `/api/lotes/${id}`, { nombre, geometria })) as Lote
+}
+
+export async function borrarLote(id: number): Promise<void> {
+  await pedir('DELETE', `/api/lotes/${id}`)
+}
