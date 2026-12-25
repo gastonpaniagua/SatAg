@@ -68,11 +68,16 @@ jobs:
       - name: Construir las imágenes
         run: docker compose build
 
-      - name: Levantar la base y la API
-        run: docker compose up --wait --wait-timeout 180 base backend
+      - name: Levantar la base, la API y la página
+        run: docker compose up --wait --wait-timeout 180 base backend web
 
       - name: La API responde
         run: test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/api/establecimientos)" = 401
+
+      - name: La página carga y llega a la API
+        run: |
+          curl -fs http://localhost:8090/ | grep -q '<div id="root">'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8090/api/establecimientos)" = 401
 
   frontend:
     name: React (frontend)

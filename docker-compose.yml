@@ -1,4 +1,4 @@
-# Sistema completo: base, API y worker. Uso, con el .env ya completo (ver .env.example):
+# Sistema completo: base, API, worker y página web. Uso, con el .env ya completo (ver .env.example):
 #   docker compose up --build
 name: satag
 
@@ -59,6 +59,20 @@ services:
       backend:
         condition: service_healthy
     restart: on-failure # si se corta la base, el worker termina y arranca de nuevo
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${PUERTO_WEB:-8090}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: on-failure
 
 secrets:
   clave_ee:
