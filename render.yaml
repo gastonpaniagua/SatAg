@@ -9,6 +9,9 @@ services:
     rootDir: backend
     autoDeployTrigger: checksPass
     envVars:
+      # Carga application-render.properties: reconoce la IP del visitante detrás de los servidores de Render.
+      - key: SPRING_PROFILES_ACTIVE
+        value: render
       # El plan gratuito da 512 MB y 0,1 CPU. Medido con esos límites: arranca en unos 90 segundos y usa 180 MB.
       - key: JAVA_TOOL_OPTIONS
         value: -XX:+UseSerialGC -Xmx160m -Xss512k -XX:TieredStopAtLevel=1
