@@ -23,10 +23,11 @@ class AnalisisRepository {
 		this.jdbc = jdbc;
 	}
 
-	/** Por fecha, para mostrarlos como serie temporal. */
+	/** Por fecha, para mostrarlos como serie temporal. Sin r.*: traería la imagen de cada mapa. */
 	List<Analisis> listar(Long loteId, Long usuarioId) {
 		return jdbc.sql("""
-				SELECT a.id, a.fecha_imagen, a.estado, a.error_mensaje, r.*,
+				SELECT a.id, a.fecha_imagen, a.estado, a.error_mensaje, r.imagen_id, r.adquirida_en,
+				    r.ndvi_media, r.ndvi_desvio, r.ndvi_p10, r.ndvi_p50, r.ndvi_p90,
 				    round(100.0 * r.pixeles_validos / r.pixeles_total, 1) AS porcentaje_valido,
 				    ST_YMin(r.png_limites) AS sur, ST_XMin(r.png_limites) AS oeste,
 				    ST_YMax(r.png_limites) AS norte, ST_XMax(r.png_limites) AS este,
@@ -56,11 +57,10 @@ class AnalisisRepository {
 				.param("id", id).param("usuarioId", usuarioId).query(String.class).optional();
 	}
 
-	/** Nombre del archivo del mapa, dentro de la carpeta compartida con el worker. */
-	Optional<String> archivoDelMapa(Long id, Long usuarioId) {
-		return jdbc.sql("SELECT r.png_ruta FROM " + DEL_USUARIO
+	Optional<byte[]> mapa(Long id, Long usuarioId) {
+		return jdbc.sql("SELECT r.png FROM " + DEL_USUARIO
 				+ " JOIN resultado_ndvi r ON r.analisis_id = a.id WHERE a.id = :id")
-				.param("id", id).param("usuarioId", usuarioId).query(String.class).optional();
+				.param("id", id).param("usuarioId", usuarioId).query(byte[].class).optional();
 	}
 
 	private static Analisis analisis(ResultSet fila) throws SQLException {

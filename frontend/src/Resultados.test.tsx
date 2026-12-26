@@ -102,6 +102,7 @@ test('muestra la escala, el aviso de que no diagnostica y la atribución', async
   await screen.findByText(/no diagnostica su causa/)
   screen.getByText('Contiene datos modificados de Copernicus Sentinel 2026. Imagen IMG_2')
   expect(document.querySelector('.escala-valores')?.textContent).toBe('0 o menos0,51')
+  screen.getByText('Sin dato (nubes o sombras)')
 })
 
 test('al elegir otra fecha cambia todo lo que se ve', async () => {

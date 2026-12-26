@@ -112,13 +112,13 @@ Como asesor, quiero un resumen numérico del NDVI, para comparar lotes y fechas.
 Como asesor, quiero un mapa del NDVI con colores, para ver dónde están las diferencias.
 - CA1: Genera un PNG del NDVI del lote con una paleta de colores y una leyenda.
 - CA2: La escala de colores es fija y documentada (no se reajusta en cada imagen), para que las fechas sean comparables.
-- CA3: Los píxeles fuera del lote o sin datos son transparentes.
+- CA3: Los píxeles fuera del lote son transparentes; los del lote sin dato, grises, con su referencia en la leyenda.
 - CA4: Se guardan los límites geográficos del PNG (para `imageOverlay`, D8).
 
 **Cobertura (cerrada 2026-12-01):**
 - CA1: PNG con leyenda en `tests/test_mapa.py` (CI) y caso manual CP-HU06-01.
 - CA2: escala fija y paleta secuencial en `tests/test_mapa.py` (CI) y CP-HU06-02. Decisión en D19.
-- CA3: transparencia fuera del lote y sin dato en `tests/test_mapa.py` (CI) y CP-HU06-01 y 03.
+- CA3: transparencia fuera del lote, gris sin dato y su leyenda en `tests/test_mapa.py` (CI); leyenda de la web en `Resultados.test.tsx` e `Informe.test.tsx` (CI); CP-HU06-01 y 03, y CP-HU09-02 para el gris.
 - CA4: formato de Leaflet y desvío en `tests/test_mapa.py` (CI); límites reales y desvío menor a 5 m en `tests/test_mapa_ee.py` (solo local); CP-HU06-03.
 - **Solo manual (CP-HU06-01):** que los píxeles se vean nítidos, sin suavizar (la mutación del suavizado no fue detectada por tests automáticos).
 
@@ -126,14 +126,14 @@ Como asesor, quiero un mapa del NDVI con colores, para ver dónde están las dif
 ### HU-07 — Enmascarar nubes y sombras
 Como asesor, quiero que las nubes y sus sombras no entren en el análisis, para no confundirlas con problemas del cultivo.
 - CA1: Usa Cloud Score+ (`GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED`), banda `cs_cdf`, vinculada por `system:index`. Un píxel es válido si `cs_cdf ≥ 0,60` (valor del ejemplo oficial; rango recomendado 0,50–0,65). Justificado en el doc 00.
-- CA2: Los píxeles enmascarados quedan "sin dato": no cuentan en las estadísticas y son transparentes en el mapa.
+- CA2: Los píxeles enmascarados quedan "sin dato": no cuentan en las estadísticas y se ven grises en el mapa.
 - CA3: Si una imagen no tiene Cloud Score+, se informa y no se analiza sin máscara.
 - CA4: Validación visual contra el RGB en tres fechas: despejada (09/11/2026), nublada (12/10/2026) y parcial (10/09/2026).
 - CA5: Se compara con la máscara SCL (clases 3, 8, 9 y 10) en esas fechas y se documentan las diferencias.
 
 **Cobertura (cerrada 2026-12-23):**
 - CA1: banda y umbral en `tests/test_nubes.py` (CI). Decisión en D20.
-- CA2: `tests/test_nubes_ee.py` (solo local) con fechas despejada, nublada y parcial; caso manual CP-HU09-02 para la transparencia en el mapa.
+- CA2: `tests/test_nubes_ee.py` (solo local) con fechas despejada, nublada y parcial; caso manual CP-HU09-02 para el gris en el mapa.
 - CA3: `tests/test_nubes.py` (CI).
 - CA4: casos manuales CP-HU07-02 a 04.
 - CA5: comparación en `tests/test_comparar_mascaras.py` y `tests/test_nubes.py` (CI); valores reales en `tests/test_comparar_mascaras_ee.py` (solo local) y CP-HU07-01 a 03. Diferencias documentadas en D20.

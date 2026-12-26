@@ -13,17 +13,15 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
-from pathlib import Path
 
 import ee
 import psycopg
 
 from satag import cola
 from satag.analisis import AnalisisImagen, SuperficieInsuficienteError, analizar_imagen
-from satag.analizar_ndvi import CARPETA_SALIDA
 from satag.conexion import FaltaConfiguracionError, inicializar_ee, leer_url_base
 from satag.lotes import Coordenada, LoteInvalidoError, a_geometria_ee, anillo_de_geometria
-from satag.mapa import guardar_overlay
+from satag.mapa import generar_overlay
 from satag.nubes import SinCloudScoreError
 from satag.sentinel2 import SinImagenError, fechas_con_imagen
 
@@ -36,9 +34,6 @@ ESPERA_TRAS_FALLO_S = 30
 ERRORES_PERMANENTES = (LoteInvalidoError, SinImagenError, SinCloudScoreError)
 # Un pedido colgado no puede durar más que el rescate de la cola.
 LIMITE_PEDIDO_EE_MS = 5 * 60 * 1000
-
-# Carpeta compartida con el backend. En la base se guarda solo el nombre del archivo.
-VARIABLE_MAPAS = "CARPETA_MAPAS"
 
 log = logging.getLogger("satag.worker")
 
@@ -69,9 +64,7 @@ def procesar_solicitud(conexion: psycopg.Connection, solicitud: cola.Solicitud, 
         return _resolver_error(conexion, "solicitud_analisis", solicitud.id, solicitud.intento, error)
 
 
-def procesar_analisis(
-    conexion: psycopg.Connection, trabajo: cola.AnalisisPendiente, satelite: Satelite, carpeta_mapas: Path
-) -> bool:
+def procesar_analisis(conexion: psycopg.Connection, trabajo: cola.AnalisisPendiente, satelite: Satelite) -> bool:
     """Analiza una imagen y guarda el resultado. Devuelve False si falló y conviene esperar."""
     try:
         anillo = anillo_de_geometria(trabajo.geometria)
@@ -81,10 +74,7 @@ def procesar_analisis(
             cola.terminar(conexion, "analisis", trabajo.id, trabajo.intento, "sin_datos")
             log.info("Análisis %s (%s): sin datos por nubes", trabajo.id, trabajo.fecha)
             return True
-        # El mapa va primero: cuando la base diga "hecho", el archivo ya existe. Un reintento lo pisa.
-        nombre_mapa = f"analisis-{trabajo.id}.png"
-        guardar_overlay(resultado.ndvi.valores, carpeta_mapas / nombre_mapa)
-        cola.guardar_resultado(conexion, trabajo, resultado, nombre_mapa)
+        cola.guardar_resultado(conexion, trabajo, resultado, generar_overlay(resultado.ndvi.valores, resultado.ndvi.dentro))
         log.info("Análisis %s (%s): hecho, %s zonas", trabajo.id, trabajo.fecha, len(resultado.medidas))
         return True
     except Exception as error:
@@ -107,7 +97,7 @@ def _resolver_error(conexion: psycopg.Connection, tabla: cola.Tabla, id_trabajo:
         return True
 
 
-def ciclo(conexion: psycopg.Connection, satelite: Satelite, carpeta_mapas: Path) -> int | None:
+def ciclo(conexion: psycopg.Connection, satelite: Satelite) -> int | None:
     """Procesa un trabajo: primero las solicitudes, que son rápidas y crean los análisis. Devuelve cuántos segundos esperar antes del próximo, o None si no había nada."""
     if rescatados := cola.rescatar(conexion):
         log.warning("Trabajos rescatados: %s", rescatados)
@@ -118,7 +108,7 @@ def ciclo(conexion: psycopg.Connection, satelite: Satelite, carpeta_mapas: Path)
         trabajo = cola.tomar_analisis(conexion)
         if trabajo is None:
             return None
-        bien = procesar_analisis(conexion, trabajo, satelite, carpeta_mapas)
+        bien = procesar_analisis(conexion, trabajo, satelite)
     return 0 if bien else ESPERA_TRAS_FALLO_S
 
 
@@ -134,11 +124,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     except FaltaConfiguracionError as error:
         sys.exit(str(error))
 
-    carpeta_mapas = Path(os.environ.get(VARIABLE_MAPAS) or CARPETA_SALIDA / "mapas")
     with psycopg.connect(url, autocommit=True) as conexion:
         log.info("Worker listo")
         while True:
-            espera = ciclo(conexion, EARTH_ENGINE, carpeta_mapas)
+            espera = ciclo(conexion, EARTH_ENGINE)
             if espera is None:
                 if args.hasta_vaciar:
                     return

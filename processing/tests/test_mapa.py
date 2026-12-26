@@ -30,6 +30,12 @@ NAN = np.nan
 FIRMA_PNG = b"\x89PNG\r\n\x1a\n"
 
 
+def colores_ndvi(*valores):
+    """Color de cada valor, con todos los píxeles dentro del lote."""
+    matriz = np.array([valores], dtype=np.float32)
+    return colorear(matriz, np.ones(matriz.shape, dtype=bool))[0]
+
+
 def luminancia(rgba: np.ndarray) -> float:
     """Luminancia relativa aproximada (más alta = más claro)."""
     r, g, b = (rgba[:3] / 255.0)
@@ -44,29 +50,29 @@ def test_ca2_escala_fija_de_0_a_1_con_paleta_greens():
 
 def test_ca2_el_mismo_valor_da_el_mismo_color_sin_importar_el_resto_de_la_imagen():
     # Escala fija: 0,5 se pinta igual en un lote pobre que en uno muy verde (no hay auto-estiramiento).
-    pobre = colorear(np.array([[0.5, 0.1]], dtype=np.float32))
-    verde = colorear(np.array([[0.5, 0.9]], dtype=np.float32))
-    assert (pobre[0, 0] == verde[0, 0]).all()
+    assert (colores_ndvi(0.5, 0.1)[0] == colores_ndvi(0.5, 0.9)[0]).all()
 
 
 def test_ca2_mas_ndvi_es_mas_oscuro_paleta_secuencial():
-    colores = colorear(np.array([[0.0, 0.25, 0.5, 0.75, 1.0]], dtype=np.float32))[0]
+    colores = colores_ndvi(0.0, 0.25, 0.5, 0.75, 1.0)
     luminancias = [luminancia(c) for c in colores]
     assert luminancias == sorted(luminancias, reverse=True)
 
 
 def test_ca2_valores_fuera_de_escala_toman_el_color_del_extremo():
-    colores = colorear(np.array([[-0.3, 0.0, 1.0, 1.4]], dtype=np.float32))[0]
+    colores = colores_ndvi(-0.3, 0.0, 1.0, 1.4)
     assert (colores[0] == colores[1]).all()
     assert (colores[2] == colores[3]).all()
 
 
-# --- CA3: fuera del lote o sin dato = transparente --------------------------------------
+# --- CA3: sin dato = gris, fuera del lote = transparente --------------------------------
 
-def test_ca3_nan_transparente_y_dato_opaco():
-    colores = colorear(np.array([[NAN, 0.0, 0.4]], dtype=np.float32))[0]
-    assert colores[0, 3] == 0
+def test_ca3_sin_dato_gris_opaco_y_fuera_del_lote_transparente():
+    valores = np.array([[NAN, 0.0, 0.4, NAN]], dtype=np.float32)
+    colores = colorear(valores, np.array([[1, 1, 1, 0]], dtype=bool))[0]
+    assert colores[0].tolist() == [140, 140, 140, 255]
     assert colores[1, 3] == 255 and colores[2, 3] == 255
+    assert colores[3, 3] == 0
     # Un NDVI de 0 válido se pinta (no es "sin dato").
     assert (colores[1, :3] == np.array(matplotlib.colormaps["Greens"](0.0, bytes=True)[:3])).all()
 
@@ -75,11 +81,13 @@ def test_ca3_overlay_png_un_pixel_por_pixel_con_transparencia(tmp_path):
     valores = np.array([[NAN, 0.2, 0.8], [0.5, NAN, 0.1]], dtype=np.float32)
     ruta = tmp_path / "overlay.png"
 
-    guardar_overlay(valores, ruta)
+    dentro = np.array([[0, 1, 1], [1, 1, 1]], dtype=bool)
+    guardar_overlay(valores, dentro, ruta)
 
     leido = imread(ruta)  # valores 0..1, forma (alto, ancho, 4)
     assert leido.shape == (2, 3, 4)
-    assert leido[0, 0, 3] == 0 and leido[1, 1, 3] == 0
+    assert leido[0, 0, 3] == 0  # fuera del lote
+    assert leido[1, 1].tolist() == pytest.approx([140 / 255] * 3 + [1])  # sin dato
     assert leido[0, 1, 3] == 1
 
 
@@ -89,12 +97,23 @@ def test_ca1_mapa_con_leyenda_es_un_png(tmp_path):
     valores = np.array([[NAN, 0.2], [0.6, 0.9]], dtype=np.float32)
     ruta = tmp_path / "sub" / "mapa.png"
 
-    guardar_mapa_con_leyenda(valores, ruta, "Lote X", "9/11/2026")
+    guardar_mapa_con_leyenda(valores, np.ones((2, 2), dtype=bool), ruta, "Lote X", "9/11/2026")
 
     contenido = ruta.read_bytes()
     assert contenido.startswith(FIRMA_PNG)
     ancho, alto = struct.unpack(">II", contenido[16:24])
     assert ancho > 300 and alto > 300  # figura completa, no 2 x 2 píxeles
+
+
+@pytest.mark.parametrize("dentro_del_hueco, textos", [(True, ["Sin dato (nubes o sombras)"]), (False, [])])
+def test_ca1_la_leyenda_explica_el_gris_solo_si_falta_algun_dato_del_lote(tmp_path, monkeypatch, dentro_del_hueco, textos):
+    figuras = []
+    monkeypatch.setattr(Figure, "savefig", lambda figura, *_, **__: figuras.append(figura))
+    valores = np.array([[NAN, 0.2]], dtype=np.float32)
+
+    guardar_mapa_con_leyenda(valores, np.array([[dentro_del_hueco, True]]), tmp_path / "mapa.png", "Lote X", "9/11/2026")
+
+    assert [t.get_text() for leyenda in figuras[0].legends for t in leyenda.get_texts()] == textos
 
 
 # --- HU-10: contorno de las zonas anómalas ----------------------------------------------

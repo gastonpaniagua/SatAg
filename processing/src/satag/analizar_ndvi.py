@@ -105,8 +105,8 @@ def analizar(ruta_lote: Path, fecha: date, carpeta_salida: Path) -> str:
     nombre = propiedades.get("nombre", ruta_lote.stem)
     rutas = rutas_de_salida(carpeta_salida, propiedades.get("id", ruta_lote.stem), fecha)
     subtitulo = f"NDVI · {ndvi.adquirida_utc:%d/%m/%Y %H:%M} UTC · {ndvi.id_imagen}"
-    guardar_mapa_con_leyenda(ndvi.valores, rutas.mapa, nombre, subtitulo, contornos)
-    guardar_overlay(ndvi.valores, rutas.overlay)
+    guardar_mapa_con_leyenda(ndvi.valores, ndvi.dentro, rutas.mapa, nombre, subtitulo, contornos)
+    guardar_overlay(ndvi.valores, ndvi.dentro, rutas.overlay)
     guardar_limites(analisis.limites, rutas.limites)
     datos_analisis = {
         "id_imagen": ndvi.id_imagen,

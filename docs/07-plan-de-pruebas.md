@@ -194,9 +194,9 @@ Formato: **CP-HUxx-nn** · Cubre · Precondiciones · Pasos · Resultado esperad
   2. Abrir `output\arroyo-cabral-01_2026-10-05_ndvi.png`.
 - **Esperado:**
   - "Píxeles del lote: 8361 | válidos: 7421 (88.8 %)" y NDVI medio ≈ 0,194.
-  - En el mapa, un sector del lote **sin color** (transparente): es la parte que estaba tapada por nubes o sombras, que no entra en las estadísticas.
-- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): 7421 válidos, media 0,194 y dos sectores sin color. Observación: quedan sombras tenues sin enmascarar alrededor de esos sectores y una franja de NDVI más alto al noreste (0,46 ha) que no aparece el 25/09 ni el 01/11; parece un artefacto de la imagen. A tener en cuenta en la Etapa 4.
-- **Estado:** Pasó · **Fecha:** 2026-12-23
+  - En el mapa, un sector del lote **en gris**, con la referencia "Sin dato (nubes o sombras)" en la leyenda: es la parte que estaba tapada por nubes o sombras, que no entra en las estadísticas.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): 7421 válidos, media 0,194 y dos sectores tapados, en gris y con su referencia en la leyenda (repetido el 2026-12-25; el 2026-12-23 se veían transparentes). Observación: quedan sombras tenues sin enmascarar alrededor de esos sectores y una franja de NDVI más alto al noreste (0,46 ha) que no aparece el 25/09 ni el 01/11; parece un artefacto de la imagen. A tener en cuenta en la Etapa 4.
+- **Estado:** Pasó · **Fecha:** 2026-12-25
 
 ## Etapa 4
 

@@ -5,6 +5,7 @@ el NDVI es una magnitud, y una escala fija hace comparables las fechas (no se re
 Se evitan paletas arcoíris o rojo-verde, que las personas daltónicas no distinguen.
 """
 
+import io
 import json
 import math
 from collections.abc import Sequence
@@ -30,7 +31,9 @@ PALETA = "Greens"
 # Marrón = bajó, verde azulado = subió: un par que se distingue con daltonismo.
 DIFERENCIA_MAX = 0.8
 PALETA_DIFERENCIA = "BrBG"
-COLOR_SIN_DATO = "#8c8c8c"  # dentro del lote pero tapado: en blanco parecería "sin cambio"
+# Dentro del lote pero tapado: transparente parecería parte del campo, y en blanco, "sin cambio".
+COLOR_SIN_DATO = "#8c8c8c"
+TEXTO_SIN_DATO = "Sin dato (nubes o sombras)"
 ATRIBUCION = "Contiene datos modificados de Copernicus Sentinel 2026"
 # Contorno de las zonas anómalas: (color, trazo, texto). Naranja y azul se distinguen con daltonismo,
 # y además cambia el trazo: el tipo no depende solo del color.
@@ -62,20 +65,32 @@ class Contorno:
     anillos: list[list[tuple[int, int]]]
 
 
-def colorear(valores: np.ndarray) -> np.ndarray:
-    """Convierte el NDVI en una imagen RGBA (uint8). NaN = transparente (fuera del lote o sin dato)."""
+def colorear(valores: np.ndarray, dentro: np.ndarray) -> np.ndarray:
+    """Convierte el NDVI en una imagen RGBA (uint8): gris si falta el dato, transparente fuera del lote."""
     paleta = matplotlib.colormaps[PALETA]
     # Fuera de 0-1 no hace falta recortar: la paleta ya pinta los extremos con su primer y último color.
     normalizado = (valores - NDVI_MIN) / (NDVI_MAX - NDVI_MIN)
     rgba = paleta(np.nan_to_num(normalizado, nan=0.0), bytes=True)
-    rgba[np.isnan(valores), 3] = 0
+    return _marcar_sin_dato(rgba, valores, dentro)
+
+
+def _marcar_sin_dato(rgba: np.ndarray, valores: np.ndarray, dentro: np.ndarray) -> np.ndarray:
+    """Pinta de gris los píxeles del lote sin dato y deja transparente lo de afuera."""
+    rgba[np.isnan(valores)] = np.round(np.array(to_rgba(COLOR_SIN_DATO)) * 255)
+    rgba[~dentro.astype(bool)] = 0
     return rgba
 
 
-def guardar_overlay(valores: np.ndarray, ruta: Path) -> None:
+def generar_overlay(valores: np.ndarray, dentro: np.ndarray) -> bytes:
     """PNG de 1 píxel por píxel Sentinel-2, sin leyenda: es lo que Leaflet estira sobre el mapa."""
+    png = io.BytesIO()
+    imsave(png, colorear(valores, dentro), format="png")
+    return png.getvalue()
+
+
+def guardar_overlay(valores: np.ndarray, dentro: np.ndarray, ruta: Path) -> None:
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    imsave(ruta, colorear(valores))
+    ruta.write_bytes(generar_overlay(valores, dentro))
 
 
 def dibujar_contornos(ejes, contornos: Sequence[Contorno]) -> None:
@@ -102,23 +117,24 @@ def dibujar_contornos(ejes, contornos: Sequence[Contorno]) -> None:
 
 
 def guardar_mapa_con_leyenda(
-    valores: np.ndarray, ruta: Path, titulo: str, subtitulo: str, contornos: Sequence[Contorno] = ()
+    valores: np.ndarray, dentro: np.ndarray, ruta: Path, titulo: str, subtitulo: str, contornos: Sequence[Contorno] = ()
 ) -> None:
     """PNG para leer: el mapa con su barra de colores (leyenda), título, atribución y zonas anómalas.
 
     Usa Figure directamente (sin pyplot): no abre ventanas y funciona en la CI, sin pantalla.
     """
-    paleta = matplotlib.colormaps[PALETA].with_extremes(bad=(0, 0, 0, 0))  # NaN transparente
-
     figura = Figure(figsize=(7, 6), dpi=120, facecolor="white")
     ejes = figura.add_subplot()
-    imagen = ejes.imshow(valores, cmap=paleta, vmin=NDVI_MIN, vmax=NDVI_MAX, interpolation="nearest")
+    ejes.imshow(colorear(valores, dentro), interpolation="nearest")
     ejes.set_axis_off()
     ejes.set_title(f"{titulo}\n{subtitulo}", fontsize=10, color="#222222")
     dibujar_contornos(ejes, contornos)
-    barra = figura.colorbar(imagen, ax=ejes, fraction=0.04, pad=0.03)
+    barra = figura.colorbar(ScalarMappable(Normalize(NDVI_MIN, NDVI_MAX), PALETA), ax=ejes, fraction=0.04, pad=0.03)
     barra.set_label("NDVI", color="#444444")
     barra.ax.tick_params(colors="#444444", labelsize=8)
+    if np.isnan(valores[dentro.astype(bool)]).any():
+        # En la figura y no en los ejes: ahí reemplazaría a la leyenda de las zonas.
+        figura.legend(handles=[Patch(color=COLOR_SIN_DATO, label=TEXTO_SIN_DATO)], loc="lower right", frameon=False, fontsize=8)
     figura.text(0.01, 0.01, f"{ATRIBUCION} · píxel de 10 m", fontsize=7, color="#666666")
 
     ruta.parent.mkdir(parents=True, exist_ok=True)
@@ -129,9 +145,7 @@ def colorear_diferencia(valores: np.ndarray, dentro: np.ndarray) -> np.ndarray:
     """Convierte la diferencia en una imagen RGBA (uint8): gris si falta el dato, transparente fuera del lote."""
     normalizado = (valores + DIFERENCIA_MAX) / (2 * DIFERENCIA_MAX)  # -0,8 → 0; sin cambio → 0,5; 0,8 → 1
     rgba = matplotlib.colormaps[PALETA_DIFERENCIA](np.nan_to_num(normalizado, nan=0.5), bytes=True)
-    rgba[np.isnan(valores)] = np.round(np.array(to_rgba(COLOR_SIN_DATO)) * 255)
-    rgba[~dentro.astype(bool)] = 0
-    return rgba
+    return _marcar_sin_dato(rgba, valores, dentro)
 
 
 def guardar_mapa_diferencia(

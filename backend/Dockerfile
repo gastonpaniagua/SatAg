@@ -8,8 +8,7 @@ COPY src src
 RUN sh mvnw -B -ntp package -DskipTests
 
 FROM eclipse-temurin:21-jre
-# Mismo número de usuario que el worker: comparten la carpeta de mapas.
-RUN useradd --uid 10001 --create-home satag && install -d -o satag /mapas
+RUN useradd --create-home satag
 USER satag
 COPY --from=compilacion /app/target/backend-*.jar /app/satag.jar
 EXPOSE 8081

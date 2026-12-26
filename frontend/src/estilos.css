@@ -371,6 +371,18 @@ select {
   font-size: 0.85rem;
 }
 
+.sin-dato {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.sin-dato > span {
+  width: 1.5rem;
+  height: 0.75rem;
+}
+
 /* Muestra del trazo con que se dibuja cada zona en el mapa. */
 .trazo {
   display: inline-block;

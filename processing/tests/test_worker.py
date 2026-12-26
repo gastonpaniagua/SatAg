@@ -2,7 +2,6 @@
 
 import json
 from datetime import date
-from pathlib import Path
 
 import psycopg
 import pytest
@@ -182,9 +181,6 @@ def test_ca1_un_worker_que_perdio_el_trabajo_no_escribe_nada(con, pedir):
     assert fila(con, id_solicitud)[:2] == ("en_proceso", 2)
 
 
-SIN_MAPAS = Path("no-se-usa")
-
-
 def buscando(funcion):
     """Satélite de prueba para los tests que solo procesan solicitudes."""
     return worker.Satelite(buscar_fechas=funcion, analizar=None)
@@ -200,7 +196,7 @@ def test_ciclo_procesa_un_pedido(con, pedir):
         recibido.append((len(anillo), desde, hasta))
         return [DIA_2]
 
-    assert worker.ciclo(con, buscando(buscar), SIN_MAPAS) == 0
+    assert worker.ciclo(con, buscando(buscar)) == 0
     assert recibido == [(26, date(2026, 9, 1), date(2026, 9, 30))]
     assert analisis(con) == [(DIA_2, "pendiente", 0)]
 
@@ -211,7 +207,7 @@ def test_un_fallo_de_red_espera_y_no_le_muestra_el_detalle_tecnico_al_usuario(co
     def sin_red(*_):
         raise ConnectionError("https://earthengine.googleapis.com timeout")
 
-    assert [worker.ciclo(con, buscando(sin_red), SIN_MAPAS) for _ in range(3)] == [worker.ESPERA_TRAS_FALLO_S, worker.ESPERA_TRAS_FALLO_S, 0]
+    assert [worker.ciclo(con, buscando(sin_red)) for _ in range(3)] == [worker.ESPERA_TRAS_FALLO_S, worker.ESPERA_TRAS_FALLO_S, 0]
     estado, _, mensaje, *_ = fila(con, id_solicitud)
     assert estado == "error" and "Earth Engine" in mensaje and "https" not in mensaje
 
@@ -222,7 +218,7 @@ def test_un_lote_invalido_termina_en_error_con_su_motivo(con, pedir):
     def invalido(*_):
         raise LoteInvalidoError("El polígono no sirve.")
 
-    assert worker.ciclo(con, buscando(invalido), SIN_MAPAS) == 0
+    assert worker.ciclo(con, buscando(invalido)) == 0
     assert fila(con, id_solicitud)[:3] == ("error", 1, "El polígono no sirve.")
 
 
@@ -236,7 +232,7 @@ def test_si_borran_el_lote_mientras_se_procesa_se_descarta(con, pedir, falla):
             raise ConnectionError("red")
         return [DIA_2]
 
-    assert worker.ciclo(con, buscando(buscar), SIN_MAPAS) == 0
+    assert worker.ciclo(con, buscando(buscar)) == 0
     assert analisis(con) == []
 
 
@@ -247,7 +243,7 @@ def test_si_se_cae_la_base_el_worker_no_lo_disimula(con, pedir):
         raise psycopg.OperationalError("se cortó la conexión")
 
     with pytest.raises(psycopg.OperationalError):
-        worker.ciclo(con, buscando(base_caida), SIN_MAPAS)
+        worker.ciclo(con, buscando(base_caida))
 
 
 def test_el_ciclo_rescata_antes_de_tomar(con, pedir):
@@ -255,4 +251,4 @@ def test_el_ciclo_rescata_antes_de_tomar(con, pedir):
     cola.tomar_solicitud(con)
     con.execute("UPDATE solicitud_analisis SET iniciado_en = now() - interval '31 minutes'")
 
-    assert worker.ciclo(con, buscando(lambda *_: []), SIN_MAPAS) == 0
+    assert worker.ciclo(con, buscando(lambda *_: [])) == 0

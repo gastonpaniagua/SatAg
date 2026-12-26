@@ -59,8 +59,8 @@ class EsquemaAnalisisTests {
 	void resultado(long analisisId, int total, int validos) {
 		jdbc.sql("""
 				INSERT INTO resultado_ndvi (analisis_id, imagen_id, adquirida_en, pixeles_total, pixeles_validos, ndvi_media,
-				    ndvi_desvio, ndvi_p10, ndvi_p50, ndvi_p90, png_ruta, png_limites)
-				VALUES (?, 'IMG', '2026-09-02T14:21:54Z', ?, ?, 0.841, 0.05, 0.8, 0.85, 0.88, 'x.png', ST_GeomFromText(?, 4326))
+				    ndvi_desvio, ndvi_p10, ndvi_p50, ndvi_p90, png, png_limites)
+				VALUES (?, 'IMG', '2026-09-02T14:21:54Z', ?, ?, 0.841, 0.05, 0.8, 0.85, 0.88, '\\x89504e47', ST_GeomFromText(?, 4326))
 				""").params(analisisId, total, validos, CUADRADO).update();
 	}
 

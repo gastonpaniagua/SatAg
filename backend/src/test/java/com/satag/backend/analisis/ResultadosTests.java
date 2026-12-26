@@ -8,12 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -21,8 +17,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,14 +31,6 @@ import com.satag.backend.TestcontainersConfiguration;
 class ResultadosTests {
 
 	static final byte[] PNG = { (byte) 0x89, 'P', 'N', 'G', 1, 2, 3 };
-
-	@TempDir
-	static Path mapas;
-
-	@DynamicPropertySource
-	static void carpetaDeMapas(DynamicPropertyRegistry propiedades) {
-		propiedades.add("satag.carpeta-mapas", mapas::toString);
-	}
 
 	@Autowired
 	MockMvc mvc;
@@ -98,8 +84,8 @@ class ResultadosTests {
 	void resultado(long analisis) {
 		jdbc.sql("""
 				INSERT INTO resultado_ndvi VALUES (?, 'IMG_1', '2026-09-02 14:21:54+00', 8000, 7000,
-				    0.8410, 0.0612, 0.7801, 0.8555, 0.8902, 'mapa.png', ST_MakeEnvelope(-63.42, -32.54, -63.39, -32.51, 4326))
-				""").param(analisis).update();
+				    0.8410, 0.0612, 0.7801, 0.8555, 0.8902, ST_MakeEnvelope(-63.42, -32.54, -63.39, -32.51, 4326), ?)
+				""").params(analisis, PNG).update();
 	}
 
 	void zona(long analisis, String tipo, String anillo, double hectareas, double ndvi) {
@@ -158,17 +144,13 @@ class ResultadosTests {
 
 	@Test
 	void entregaElMapaPng() throws Exception {
-		Files.write(mapas.resolve("mapa.png"), PNG);
-
 		ver(ana, "/api/analisis/" + hecho + "/mapa").andExpect(status().isOk())
 				.andExpect(content().contentType(MediaType.IMAGE_PNG)).andExpect(content().bytes(PNG));
 	}
 
 	@Test
-	void siFaltaElArchivoDelMapaResponde404() throws Exception {
-		jdbc.sql("UPDATE resultado_ndvi SET png_ruta = 'perdido.png'").update();
-
-		mvc.perform(get("/api/analisis/" + hecho + "/mapa").session(ana).accept("image/*"))
+	void sinMapaResponde404AunqueElNavegadorSoloAcepteImagenes() throws Exception {
+		mvc.perform(get("/api/analisis/" + pendiente + "/mapa").session(ana).accept("image/*"))
 				.andExpect(status().isNotFound());
 	}
 
@@ -181,8 +163,6 @@ class ResultadosTests {
 
 	@Test
 	void nadieVeResultadosDeLotesDeOtro() throws Exception {
-		Files.write(mapas.resolve("mapa.png"), PNG);
-
 		ver(beto, "/api/lotes/" + lote + "/analisis").andExpect(status().isNotFound());
 		ver(beto, "/api/analisis/" + hecho + "/zonas").andExpect(status().isNotFound());
 		ver(beto, "/api/analisis/" + hecho + "/mapa").andExpect(status().isNotFound());

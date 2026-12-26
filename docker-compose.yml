@@ -26,9 +26,6 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://base:5432/satag
       SPRING_DATASOURCE_USERNAME: satag
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-      CARPETA_MAPAS: /mapas
-    volumes:
-      - mapas:/mapas:ro
     ports:
       - "127.0.0.1:${PUERTO_API:-8081}:8081"
     depends_on:
@@ -50,11 +47,8 @@ services:
       EE_CLAVE_JSON: /run/secrets/clave_ee
       DATABASE_URL: postgresql://satag@base:5432/satag
       PGPASSWORD: ${POSTGRES_PASSWORD} # aparte de la dirección: así admite cualquier carácter
-      CARPETA_MAPAS: /mapas
     secrets:
       - clave_ee
-    volumes:
-      - mapas:/mapas
     depends_on:
       backend:
         condition: service_healthy
@@ -80,4 +74,3 @@ secrets:
 
 volumes:
   datos:
-  mapas:

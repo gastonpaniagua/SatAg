@@ -1,6 +1,6 @@
 import type { Resultado, Zona } from './api'
 import { decimal, horaUtc, porcentaje } from './formato'
-import { describirZona, ESCALA_NDVI, ESTILO_ZONA } from './ndvi'
+import { COLOR_SIN_DATO, describirZona, ESCALA_NDVI, ESTILO_ZONA } from './ndvi'
 
 // Partes del resultado de una fecha que comparten el panel y el informe.
 
@@ -13,6 +13,10 @@ export function Escala() {
         <span>0 o menos</span>
         <span>0,5</span>
         <span>1</span>
+      </div>
+      <div className="sin-dato">
+        <span style={{ background: COLOR_SIN_DATO }} />
+        Sin dato (nubes o sombras)
       </div>
     </div>
   )

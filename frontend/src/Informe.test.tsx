@@ -87,6 +87,7 @@ test('lista todas las imágenes válidas con su ID, y cuenta las que no tienen r
 test('incluye el aviso de que no diagnostica y la atribución con los años de las imágenes', async () => {
   const informe = await abrirInforme()
 
+  informe.getByText('Sin dato (nubes o sombras)')
   informe.getByText(/no diagnostica su causa/)
   informe.getByText(/Contiene datos modificados de Copernicus Sentinel 2025, 2026\./)
 })

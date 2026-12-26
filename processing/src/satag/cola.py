@@ -159,20 +159,20 @@ def completar_solicitud(conexion: Connection, solicitud: Solicitud, fechas: Sequ
         )
 
 
-def guardar_resultado(conexion: Connection, trabajo: AnalisisPendiente, resultado: AnalisisImagen, png_ruta: str) -> None:
-    """Guarda las estadísticas y las zonas, y cierra el análisis: todo o nada (HU-19 CA2)."""
+def guardar_resultado(conexion: Connection, trabajo: AnalisisPendiente, resultado: AnalisisImagen, png: bytes) -> None:
+    """Guarda las estadísticas, el mapa y las zonas, y cierra el análisis: todo o nada (HU-19 CA2)."""
     e, limites = resultado.estadisticas, resultado.limites
     with conexion.transaction():
         terminar(conexion, "analisis", trabajo.id, trabajo.intento, "hecho")
         conexion.execute(
             """
             INSERT INTO resultado_ndvi (analisis_id, imagen_id, adquirida_en, pixeles_total, pixeles_validos,
-                ndvi_media, ndvi_desvio, ndvi_p10, ndvi_p50, ndvi_p90, png_ruta, png_limites)
+                ndvi_media, ndvi_desvio, ndvi_p10, ndvi_p50, ndvi_p90, png, png_limites)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, ST_MakeEnvelope(%s, %s, %s, %s, 4326))
             """,
             (
                 trabajo.id, resultado.ndvi.id_imagen, resultado.ndvi.adquirida_utc, e.pixeles_total, e.pixeles_validos,
-                e.media, e.desvio, e.p10, e.p50, e.p90, png_ruta,
+                e.media, e.desvio, e.p10, e.p50, e.p90, png,
                 limites.oeste, limites.sur, limites.este, limites.norte,
             ),
         )
