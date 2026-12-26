@@ -599,6 +599,19 @@ select {
     print-color-adjust: exact;
   }
 
+  /* En una grilla, el encabezado que la tabla repite en cada hoja no suma alto y lo que sigue queda encima. */
+  .informe section {
+    display: block;
+  }
+
+  .informe section > * + * {
+    margin-top: 1rem;
+  }
+
+  .informe section > small {
+    display: block;
+  }
+
   .informe-columnas {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
