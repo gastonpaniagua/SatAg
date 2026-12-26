@@ -6,9 +6,22 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 
 > El NDVI permite identificar diferencias en la vegetación, pero no diagnostica por sí solo enfermedades, plagas ni deficiencias nutricionales.
 
+## Demo
+
+**[satag.onrender.com](https://satag.onrender.com)**: entrá con `demo@satag.example` y la contraseña `COMPLETAR-CONTRASEÑA`.
+
+![Mapa de NDVI de un lote, con sus zonas y su evolución](docs/img/pagina-mapa-ndvi.png)
+
+- Si nadie la usó en los últimos 15 minutos, tarda alrededor de un minuto en arrancar: la página avisa y sigue sola.
+- Tiene dos lotes reales con un año de imágenes. Elegí uno, una fecha y "Ver informe".
+- Los análisis nuevos pueden demorar horas, porque se procesan por tandas en un servicio gratuito.
+- La cuenta es compartida: no cargues datos personales. Para probar por tu cuenta, creá la tuya.
+
+![Informe de un lote, para imprimir o guardar como PDF](docs/img/pagina-informe.png)
+
 ## Estado actual
 
-✅ **Etapa 8 cerrada:** desde la página web se dibujan los lotes en el mapa, se pide su análisis y se ven el NDVI, las zonas, las estadísticas y su evolución. Todo se levanta con Docker Compose. Siguen los informes.
+🔄 **Etapa 9 en cierre:** desde la página web se dibuja un lote en el mapa, se pide su análisis, se ven el NDVI, las zonas y su evolución, y se saca un informe para imprimir. Falta la última comprobación de la demo.
 
 | Funcionalidad | Estado |
 |---|---|
@@ -24,19 +37,14 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 | Backend (Spring Boot + PostGIS) | Hecha (usuarios, establecimientos y lotes) |
 | Integración del backend con el análisis | Hecha (worker en Python, con cola en PostGIS) |
 | Frontend (React + Leaflet) | Hecha |
-| Informes | Pendiente |
-
-![Lote Arroyo Cabral 01, Sentinel-2C, 9/11/2026](docs/img/arroyo-cabral-01_2026-11-09_rgb.png)
-
-![Zonas anómalas en el lote vecino, 2/9/2026](docs/img/arroyo-cabral-vecino-norte_2026-09-02_ndvi.png)
-
-![Serie temporal del NDVI medio, septiembre a noviembre de 2026](docs/img/arroyo-cabral-01_2026-09-01_2026-11-30_serie.png)
+| Informes | Hecha (para imprimir o guardar como PDF) |
+| Demo publicada | En comprobación |
 
 ## Estructura del repositorio
 
 ```
 SatAg/
-├── .github/workflows/  # CI (GitHub Actions)
+├── .github/workflows/  # CI y worker de la demo (GitHub Actions)
 ├── backend/            # API (Spring Boot + PostGIS)
 ├── frontend/           # Página web (React + Leaflet)
 ├── processing/         # Procesamiento satelital (Python + Earth Engine)
@@ -44,7 +52,8 @@ SatAg/
 │   └── tests/          # Tests (pytest) y fixtures
 ├── data/               # Geometrías de lotes (GeoJSON)
 ├── docs/               # Documentación y decisiones técnicas
-└── docker-compose.yml  # Sistema completo: base, API, worker y página web
+├── docker-compose.yml  # Sistema completo: base, API, worker y página web
+└── render.yaml         # Demo: página y API en Render
 ```
 
 ## Cómo ejecutarlo
@@ -88,6 +97,14 @@ Desde `processing`, con el entorno activado:
 | `python -m satag.analizar_ndvi ../data/lote-arroyo-cabral-01.geojson --fecha 2026-11-09` | Calcula el NDVI del lote sin nubes ni sombras (requiere al menos el 80 % despejado): estadísticas en consola, zonas anómalas, mapa con leyenda, overlay, límites y GeoJSON de zonas para Leaflet en `processing/output/` |
 | `python -m satag.ver_serie ../data/lote-arroyo-cabral-01.geojson` | Muestra la evolución del NDVI medio en los últimos 90 días (`--desde` / `--hasta` para cambiar el rango), con gráfico y CSV en `processing/output/` |
 | `python -m satag.comparar_fechas ../data/lote-arroyo-cabral-01.geojson --inicial 2026-09-02 --final 2026-10-05` | Compara el NDVI entre dos fechas y genera el mapa de diferencias en `processing/output/` |
+
+Ejemplos de lo que generan:
+
+![Lote Arroyo Cabral 01, Sentinel-2C, 9/11/2026](docs/img/arroyo-cabral-01_2026-11-09_rgb.png)
+
+![Zonas anómalas en el lote vecino, 2/9/2026](docs/img/arroyo-cabral-vecino-norte_2026-09-02_ndvi.png)
+
+![Serie temporal del NDVI medio, septiembre a noviembre de 2026](docs/img/arroyo-cabral-01_2026-09-01_2026-11-30_serie.png)
 
 ### Backend
 
@@ -140,6 +157,7 @@ Usa la API de http://localhost:8081. Para usar otra: `$env:API_URL = "http://loc
 - **Backend:** Java 21, Spring Boot 4.2, Flyway, PostgreSQL 17 + PostGIS 3.7, Testcontainers
 - **Integración:** psycopg, Docker Compose, nginx
 - **Frontend:** React 19, TypeScript, Vite, Leaflet, Leaflet-Geoman, Vitest
+- **Demo:** Render (página y API), Neon (base) y GitHub Actions (worker)
 
 ## Documentación
 
