@@ -1,7 +1,25 @@
 import { useCallback, useEffect, useState } from 'react'
-import { alVencerSesion, mensajeDe, salir, usuarioActual, type Usuario } from './api'
+import { alVencerSesion, mensajeDe, salir, usuarioAlAbrir, type Usuario } from './api'
 import { Acceso } from './Acceso'
 import { Establecimientos } from './Establecimientos'
+
+const AVISAR_DEMORA_MS = 4000
+
+/** Si la espera se alarga, explica por qué: en el hosting gratuito la API se apaga cuando nadie la usa. */
+function Cargando() {
+  const [demorado, setDemorado] = useState(false)
+
+  useEffect(() => {
+    const espera = setTimeout(() => setDemorado(true), AVISAR_DEMORA_MS)
+    return () => clearTimeout(espera)
+  }, [])
+
+  return (
+    <p role="status">
+      {demorado ? 'El servidor está arrancando. Puede tardar unos minutos: la página sigue sola.' : 'Cargando…'}
+    </p>
+  )
+}
 
 export function App() {
   // undefined: todavía no se sabe si hay una sesión abierta.
@@ -20,7 +38,7 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    void actualizar(usuarioActual)
+    void actualizar(usuarioAlAbrir)
     alVencerSesion(() => {
       setUsuario(null)
       setVencida(true)
@@ -33,10 +51,10 @@ export function App() {
         {error ? (
           <>
             <p role="alert">{error}</p>
-            <button onClick={() => actualizar(usuarioActual)}>Reintentar</button>
+            <button onClick={() => actualizar(usuarioAlAbrir)}>Reintentar</button>
           </>
         ) : (
-          <p role="status">Cargando…</p>
+          <Cargando />
         )}
       </main>
     )

@@ -1,0 +1,42 @@
+# Demo pública en Render (plan gratuito). La base está en Neon y el worker corre en GitHub Actions (worker.yml).
+# Se publica solo con la CI en verde. Los valores con "sync: false" se cargan en Render, nunca acá.
+services:
+  - type: web
+    name: satag-api
+    runtime: docker
+    plan: free
+    region: virginia # la misma zona que la base (Neon, AWS us-east-1)
+    rootDir: backend
+    autoDeployTrigger: checksPass
+    envVars:
+      # El plan gratuito da 512 MB y 0,1 CPU. Medido con esos límites: arranca en unos 90 segundos y usa 180 MB.
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:+UseSerialGC -Xmx160m -Xss512k -XX:TieredStopAtLevel=1
+      # Sin conexiones de más: la base gratuita se apaga cuando nadie la usa.
+      - key: SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE
+        value: "0"
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: "5"
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+
+  - type: web
+    name: satag
+    runtime: static
+    rootDir: frontend
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+    routes:
+      # Un solo origen, como con nginx: la cookie de sesión funciona sin CORS.
+      # Si Render le asigna otra dirección a satag-api, hay que cambiarla acá.
+      - type: rewrite
+        source: /api/*
+        destination: https://satag-api.onrender.com/api/*

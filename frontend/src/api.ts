@@ -81,6 +81,9 @@ export class ErrorApi extends Error {
   }
 }
 
+/** Lo que responde un servidor intermedio (el del hosting o nginx) cuando la API todavía no atiende. */
+const API_NO_DISPONIBLE = [502, 503, 504]
+
 const SIN_CONEXION = 'No se pudo conectar con el servidor. Probá de nuevo en un rato.'
 
 /** Texto para mostrarle al usuario ante cualquier falla. */
@@ -128,7 +131,13 @@ async function pedir(metodo: string, ruta: string, cuerpo?: object): Promise<unk
     }
     throw await leerError(respuesta)
   }
-  return respuesta.status === 204 ? undefined : respuesta.json()
+  if (respuesta.status === 204) {
+    return undefined
+  }
+  // Un hosting puede contestar con su propia página, y estado 200, mientras despierta a la API.
+  return respuesta.json().catch(() => {
+    throw new ErrorApi(503, SIN_CONEXION)
+  })
 }
 
 async function leerError(respuesta: Response): Promise<ErrorApi> {
@@ -146,6 +155,28 @@ export async function usuarioActual(): Promise<Usuario | null> {
       return null
     }
     throw error
+  }
+}
+
+const REINTENTAR_CADA_MS = 5000
+const ESPERA_MAXIMA_MS = 5 * 60 * 1000
+
+/**
+ * Como usuarioActual, pero si la API está arrancando insiste hasta que atienda: en el hosting gratuito se apaga
+ * cuando nadie la usa. Es una consulta: repetirla no tiene efectos.
+ */
+export async function usuarioAlAbrir(): Promise<Usuario | null> {
+  const limite = Date.now() + ESPERA_MAXIMA_MS
+  for (;;) {
+    try {
+      return await usuarioActual()
+    } catch (error) {
+      const arrancando = error instanceof ErrorApi && API_NO_DISPONIBLE.includes(error.estado)
+      if (!arrancando || Date.now() >= limite) {
+        throw error
+      }
+      await new Promise((seguir) => setTimeout(seguir, REINTENTAR_CADA_MS))
+    }
   }
 }
 

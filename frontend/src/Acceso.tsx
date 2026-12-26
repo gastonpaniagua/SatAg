@@ -53,7 +53,7 @@ export function Acceso({ alEntrar, aviso }: { alEntrar: (usuario: Usuario | null
           autoComplete={esRegistro ? 'new-password' : 'current-password'}
           error={errores.password}
         />
-        <button disabled={enviando}>{esRegistro ? 'Crear cuenta' : 'Entrar'}</button>
+        <button disabled={enviando}>{enviando ? 'Un momento…' : esRegistro ? 'Crear cuenta' : 'Entrar'}</button>
       </form>
       <button className="enlace" onClick={cambiar} disabled={enviando}>
         {esRegistro ? 'Ya tengo cuenta' : 'Crear una cuenta nueva'}

@@ -1,8 +1,8 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
-import { simularApi } from './apiDePrueba'
+import { EN_CURSO, simularApi } from './apiDePrueba'
 
 const ANA = { id: 1, email: 'ana@campo.com', nombre: 'Ana' }
 // Al entrar se piden los establecimientos: acá no hay ninguno.
@@ -12,7 +12,10 @@ beforeEach(() => {
   document.cookie = 'otra=1'
   document.cookie = 'XSRF-TOKEN=token%2B1'
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 async function completar(campos: Record<string, string>) {
   for (const [etiqueta, valor] of Object.entries(campos)) {
@@ -40,6 +43,14 @@ test('entra con email y contraseña, como formulario y con el token CSRF', async
   expect(pedidos['POST /api/sesion']).toEqual([
     { ruta: '/api/sesion', token: 'token+1', tipo: null, cuerpo: { email: 'ana@campo.com', password: 'clave & rara' } },
   ])
+})
+
+test('mientras entra lo muestra en el botón y no deja enviar de nuevo', async () => {
+  simularApi({ 'GET /api/sesion': [[401]], 'POST /api/sesion': [EN_CURSO] })
+  render(<App />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Entrar' }))
+
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Un momento…' }).disabled).toBe(true)
 })
 
 test('con la contraseña incorrecta avisa y deja volver a intentar', async () => {
@@ -129,11 +140,60 @@ test('sin conexión no muestra el formulario: avisa y permite reintentar', async
   await screen.findByText('Ana')
 })
 
-test('un error sin cuerpo, como el de un servidor intermedio, también se explica', async () => {
-  simularApi({ 'GET /api/sesion': [[502]] })
+// En estos tests el reloj es simulado: nadie espera de verdad.
+async function pasan(segundos: number) {
+  await act(() => vi.advanceTimersByTimeAsync(segundos * 1000))
+}
+
+test('si el servidor tarda en contestar, explica que está arrancando', async () => {
+  vi.useFakeTimers()
+  simularApi({ 'GET /api/sesion': [EN_CURSO] })
   render(<App />)
 
-  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('No se pudo conectar'))
+  await pasan(3)
+  expect(screen.getByRole('status').textContent).toBe('Cargando…')
+  await pasan(2)
+  expect(screen.getByRole('status').textContent).toContain('El servidor está arrancando')
+})
+
+test.each([
+  ['502 sin cuerpo', [502]],
+  ['503 sin cuerpo', [503]],
+  ['504 sin cuerpo', [504]],
+  ['200 con la página de espera del hosting', [200]],
+] satisfies [string, [number]][])('mientras la API arranca (%s) insiste sola hasta entrar', async (_, respuesta) => {
+  vi.useFakeTimers()
+  const pedidos = simularApi({ ...CAMPOS, 'GET /api/sesion': [respuesta, respuesta, [200, ANA]] })
+  render(<App />)
+
+  await pasan(9)
+  screen.getByText(/El servidor está arrancando/)
+  expect(pedidos['GET /api/sesion']).toHaveLength(2) // con pausas: no lo bombardea
+  await pasan(2)
+  screen.getByText('Ana')
+})
+
+test('si la API no arranca nunca, deja de insistir y avisa', async () => {
+  vi.useFakeTimers()
+  const pedidos = simularApi({ 'GET /api/sesion': [[502]] })
+  render(<App />)
+
+  await pasan(4 * 60)
+  expect(screen.queryByRole('alert')).toBeNull()
+  await pasan(2 * 60)
+  expect(screen.getByRole('alert').textContent).toContain('No se pudo conectar')
+  const cantidad = pedidos['GET /api/sesion']!.length
+  await pasan(60)
+  expect(pedidos['GET /api/sesion']).toHaveLength(cantidad)
+})
+
+test('una falla propia de la API se muestra enseguida, sin insistir', async () => {
+  vi.useFakeTimers()
+  simularApi({ 'GET /api/sesion': [[500, { detail: 'Falló el servidor' }]] })
+  render(<App />)
+
+  await pasan(0)
+  expect(screen.getByRole('alert').textContent).toBe('Falló el servidor')
 })
 
 test('si la sesión vence, lo explica y al volver a entrar no repite el aviso', async () => {
