@@ -30,7 +30,7 @@ Los criterios de las etapas 3 en adelante se refinan al arrancar cada etapa.
 | HU-22 | Dibujar un lote en el mapa | Alta | M | 8 | Hecha |
 | HU-23 | Superponer NDVI y zonas en el mapa | Alta | M | 8 | Hecha |
 | HU-24 | Gráfico de la serie temporal | Media | S | 8 | Hecha |
-| HU-25 | Informe del lote | Alta | M | 9 | Pendiente |
+| HU-25 | Informe del lote | Alta | M | 9 | Hecha |
 | HU-26 | Demo desplegada | Media | M | 9 | Pendiente |
 
 ---
@@ -282,6 +282,10 @@ Como asesor, quiero que no se analicen imágenes con el lote casi tapado, para n
 ## Etapa 9 — Informes y cierre
 ### HU-25 — Informe del lote
 - CA1: Incluye estadísticas, mapas, fechas, IDs de imagen, el aviso de que el NDVI no diagnostica y la atribución a Copernicus.
+
+**Cobertura (cerrada 2026-12-26):**
+- CA1: `frontend/src/Informe.test.tsx` (CI), CP-HU25-01 y CP-HU25-02 (en PDF).
+
 ### HU-26 — Demo desplegada
 - CA1: La demo queda accesible con hosting gratuito.
 

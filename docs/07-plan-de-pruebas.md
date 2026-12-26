@@ -424,3 +424,42 @@ Formato: **CP-HUxx-nn** · Cubre · Precondiciones · Pasos · Resultado esperad
 - **Esperado:** hay un punto por cada análisis `hecho` y ninguno por los `sin_datos`; al pasar el mouse se leen la fecha y el valor; al tocar un punto, el mapa, las zonas y las estadísticas pasan a esa fecha.
 - **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): 4 puntos (03, 13, 18 y 23/01) y 2 imágenes descartadas por nubes (08 y 28/01).
 - **Estado:** Pasó · **Fecha:** 2026-12-25
+
+## Etapa 9 — Informe y demo
+
+**Precondiciones comunes:** la demo publicada en https://satag.onrender.com (Render, Neon y worker en GitHub Actions, todo en planes gratuitos), con la cuenta de demostración abierta y los dos lotes reales de `data/` analizados del 27/12/2025 al 26/12/2026.
+
+### CP-HU25-01 — Informe completo
+- **Cubre:** HU-25 CA1.
+- **Pasos:** elegir el lote vecino, la imagen del 02/09/2026 y "Ver informe"; comparar los valores con CP-HU10-01.
+- **Esperado:** figuran el mapa de NDVI y el de zonas, las estadísticas, la fecha y el ID de cada imagen, el aviso de que el NDVI no diagnostica la causa y la atribución a Copernicus. NDVI medio 0,69 y dos zonas: una baja de 8,32 ha y una alta de 1,28 ha.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): los mismos valores y zonas que en CP-HU10-01, 41 fechas con su ID y 46 imágenes descartadas.
+- **Estado:** Pasó · **Fecha:** 2026-12-26
+
+### CP-HU25-02 — Informe en PDF
+- **Cubre:** HU-25 CA1, en papel o PDF.
+- **Pasos:** con el mismo informe, generar el PDF en A4 y mirar todas las hojas.
+- **Esperado:** salen solo el informe, sin botones ni panel; los mapas y la escala conservan los colores; ningún mapa ni fila de la tabla queda cortado entre dos hojas.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): tres hojas, con el encabezado de la tabla repetido en la tercera. El PDF se generó con Edge en una copia local del mismo código, con los mismos lotes y fechas, no desde la demo. En la primera ejecución, la última línea de la tabla pisaba el texto "Imágenes descartadas por nubes"; se corrigió y se generó de nuevo.
+- **Estado:** Pasó · **Fecha:** 2026-12-26
+
+### CP-HU26-01 — Recorrido en la demo
+- **Cubre:** HU-26 CA1.
+- **Pasos:** elegir un lote, pedir un análisis de fechas nuevas desde el formulario y esperar la corrida programada del worker, sin arrancarla a mano.
+- **Esperado:** el pedido pasa a "Listo" y las imágenes nuevas se pueden ver en el mapa; todo funciona por HTTPS y sin servicios pagos.
+- **Real:** —
+- **Estado:** Pendiente
+
+### CP-HU26-02 — Demo dormida
+- **Cubre:** HU-26 CA1, con el servidor apagado por falta de uso.
+- **Pasos:** dejar la demo más de 15 minutos sin pedidos y abrir la página.
+- **Esperado:** la página carga enseguida, avisa que el servidor está arrancando y sigue sola hasta el inicio de sesión, sin recargarla. Después de entrar están los mismos lotes y análisis.
+- **Real:** La página cargó enseguida, avisó a los 5 segundos y siguió sola a los 39, sin recargarla (ejecutado por Claude a pedido de Gaston). La primera redacción esperaba ver los lotes sin volver a entrar, y se marcó "Falló": las sesiones viven en la memoria de la API y se pierden cuando el servidor se duerme. Gaston lo aceptó como límite de la demo gratuita el 2026-12-26 y se corrigió lo esperado. Después de entrar estaban los dos lotes y sus 174 análisis.
+- **Estado:** Pasó · **Fecha:** 2026-12-26
+
+### CP-HU26-03 — Límite de intentos en la demo
+- **Cubre:** la protección del inicio de sesión de la demo, detrás de los servidores de Render.
+- **Pasos:** siete intentos fallidos seguidos con el mismo email inventado: por la página, directo a la API y con una IP falsa distinta en cada pedido.
+- **Esperado:** cinco respuestas 401 y después 429 en los tres casos; otro email desde la misma IP sigue recibiendo 401.
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston): 401 cinco veces y 429 desde el sexto intento, en los tres casos. Antes de `70a262d` fallaba: la API tomaba como visitante a un servidor intermedio, distinto en cada pedido.
+- **Estado:** Pasó · **Fecha:** 2026-12-26

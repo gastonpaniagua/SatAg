@@ -10,8 +10,9 @@ La v1 de SatAg tiene costo cero: Earth Engine en uso no comercial, datos Sentine
 | Google Cloud (proyecto) | Contenedor del proyecto de Earth Engine | Gratis | Sin cuenta de facturación |
 | EOxCloudless 2025 | Fondo satelital del mapa | Gratis | Uso no comercial, con atribución (CC BY-NC-SA 4.0) |
 | OpenStreetMap | Fondo alternativo del mapa | Gratis | Atribución y uso moderado |
-| GitHub + GitHub Actions | Repositorio y CI | Gratis | Repositorio público |
-| Hosting (Etapa 9) | Despliegue de la demo | A definir | Solo opciones gratuitas |
+| GitHub + GitHub Actions | Repositorio, CI y worker de la demo | Gratis | Repositorio público |
+| Render | Página y API de la demo | Gratis | Plan gratuito, con topes mensuales |
+| Neon | Base de la demo | Gratis | Plan gratuito, con topes mensuales |
 
 ## Google Earth Engine
 
@@ -52,12 +53,26 @@ La v1 de SatAg tiene costo cero: Earth Engine en uso no comercial, datos Sentine
 - **OpenStreetMap:** calles y localidades, con sus servidores públicos.
 - Los dos son servicios gratuitos sin garantía de disponibilidad. La atribución de cada uno se ve en una esquina del mapa.
 
+## Hosting de la demo
+Topes de los planes gratuitos, consultados el 2026-12-26:
+
+| Servicio | Tope | Al superarlo |
+|---|---|---|
+| Render, API | 750 horas por mes entre todos los servicios del espacio de trabajo; 0,1 CPU y 512 MB; se duerme a los 15 minutos sin uso | Se suspende hasta el mes siguiente |
+| Render, transferencia | La cantidad incluida se ve en su panel | Sin medio de pago cargado, se suspende; **con uno cargado, se cobra** |
+| Neon | 1 GB, 100 horas de cómputo y 5 GB de transferencia por mes; se apaga a los 5 minutos sin uso | Se suspende o deja de aceptar datos nuevos; no se borra nada |
+| GitHub Actions | Sin tope en repositorios públicos con las máquinas estándar | — |
+
+- Para que el costo sea cero en cualquier caso, no hay que cargar un medio de pago en Render.
+- Los secretos se cargan en cada servicio y nunca en el repositorio: la conexión a la base en Render, y la clave de Earth Engine, el proyecto y la conexión a la base en los secretos de GitHub.
+
 ## Riesgos
 | Riesgo | Mitigación |
 |---|---|
 | Superar la cuota Community | Consultas agrupadas (D16), procesamiento solo del área del lote, seguimiento del consumo en la consola. |
 | Cambios en las condiciones de Earth Engine | Revisar esta sección al cerrar cada etapa. |
 | Un fondo del mapa deja de responder | Se puede cambiar al otro desde el mapa; los lotes y el NDVI no dependen de ellos. |
+| Cambian los planes gratuitos del hosting | El sistema completo se levanta igual en cualquier equipo con Docker Compose. |
 | Clave de cuenta de servicio expuesta | `.gitignore` + secreto montado + `.env.example` sin valores reales. |
 
 ## Fuentes (consultadas el 2026-11-30)

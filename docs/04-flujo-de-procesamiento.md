@@ -6,7 +6,7 @@ Cómo un pedido del usuario se convierte en resultados. Lo ejecuta el worker Pyt
 1. El usuario pide el análisis de un lote para un rango de fechas. Spring inserta una `solicitud_analisis` en estado `pendiente`.
 2. El worker toma la solicitud, busca en Earth Engine las imágenes Sentinel-2 del lote en ese rango y crea un `analisis` `pendiente` por cada imagen.
 3. El worker toma cada `analisis`, lo procesa y guarda el resultado.
-4. Spring y el front leen los resultados de PostGIS, y los mapas de una carpeta compartida (`CARPETA_MAPAS`).
+4. Spring lee de PostGIS los resultados y los mapas, y se los entrega al front.
 
 ## Estados de la solicitud
     pendiente → en_proceso → hecha          (se crearon los análisis)
@@ -24,8 +24,8 @@ Cómo un pedido del usuario se convierte en resultados. Lo ejecuta el worker Pyt
 3. Calcular el NDVI en Earth Engine y bajar los píxeles del lote (D6).
 4. Si el porcentaje de píxeles válidos es menor al mínimo, marcar `sin_datos` (mínimo: 80 %, D21).
 5. Calcular estadísticas y zonas anómalas en NumPy.
-6. Generar el PNG coloreado y sus límites (D8). El archivo se guarda antes que el resultado: cuando la base dice `hecho`, el mapa ya existe.
-7. Guardar `resultado_ndvi`, `zona_anomala` y el estado `hecho` en **una sola transacción**.
+6. Generar el PNG coloreado y sus límites (D8).
+7. Guardar `resultado_ndvi` (con el mapa), `zona_anomala` y el estado `hecho` en **una sola transacción**.
 
 ## Toma de trabajos
 - `SELECT ... FOR UPDATE SKIP LOCKED LIMIT 1` sobre los pendientes: dos workers nunca toman el mismo trabajo.

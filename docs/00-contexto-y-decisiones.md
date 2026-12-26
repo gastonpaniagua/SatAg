@@ -56,14 +56,20 @@ Lo que queda fuera está en la tabla "Para después" del doc 05.
 | D30 | **Cambiar el polígono** de un lote borra sus análisis, y cada pedido abarca **366 días** como máximo. | Los resultados del polígono anterior ya no corresponden al lote, y se pueden volver a pedir. El límite evita pedidos enormes por error. | Conservarlos: mezclaría en la misma serie datos de dos superficies distintas. |
 | D31 | El sistema se levanta con **Docker Compose**. El worker usa una cuenta de servicio con dos roles (Earth Engine Resource Viewer y Service Usage Consumer) y su clave se monta como secreto. | Un solo comando para todo. La cuenta solo puede leer y calcular: limita el daño si se filtra la clave. | Montar las credenciales personales: darían acceso a toda la cuenta de Google Cloud. |
 | D32 | Frontend con **React, TypeScript y Vite**; mapa con **Leaflet** (React Leaflet) y dibujo con **Leaflet-Geoman**. El gráfico de la serie es un **SVG propio**. En Docker lo sirve **nginx**, que también le pasa a la API los pedidos `/api`. El fondo satelital es **EOxCloudless 2025**, solo para uso no comercial. | Geoman (MIT) resuelve dibujar y editar polígonos. El gráfico es una sola línea y no justifica una dependencia. Con un solo origen, la cookie de sesión funciona sin CORS. OpenStreetMap no muestra los límites de los lotes; la imagen satelital, sí. | Recharts para el gráfico. Servir la página desde Spring Boot: ata las dos compilaciones. |
+| D33 | La demo se publica en **Render** (página y API) y **Neon** (base), con el worker en **GitHub Actions** cada media hora. Los **mapas se guardan en la base**, en PNG. | Todo entra en planes gratuitos. La página le pasa `/api` a la API, como nginx en Docker: un solo origen y sin CORS. Los servicios no comparten archivos, y con el mapa en la base también se borra junto con su análisis. | Una máquina gratuita en Oracle Cloud: sin capacidad disponible al crearla. Un worker permanente en Render: no está en el plan gratuito. Guardar los mapas en un servicio de archivos: una integración más. |
 
 ## Limitaciones conocidas
 - El validador acepta solo lotes dentro de Córdoba y no detecta lados superpuestos en línea recta.
 - La superficie de un lote difiere un 0,06 % entre PostGIS (87,58 ha) y Earth Engine (87,64 ha): PostGIS mide sobre el elipsoide WGS84, y el valor de Earth Engine coincide con el cálculo sobre una esfera de igual superficie. La que muestra la aplicación es la de PostGIS.
-- El inicio de sesión no limita la cantidad de intentos: hay que agregarlo antes de publicar la aplicación en internet.
 - El registro avisa si un email ya tiene cuenta. Evitarlo requiere confirmar por email, que no está en la v1.
 - La máscara de nubes no es perfecta: el 05/10/2026 quedan sombras tenues sin enmascarar y una franja de 0,46 ha con NDVI más alto que no aparece el 25/09 ni el 01/11 (probable artefacto de la imagen). Pueden dar falsas anomalías: conviene confirmar una zona con otra fecha.
 - Una imagen muy reciente puede no tener todavía Cloud Score+: su análisis queda en `error`, con ese motivo, y hay que volver a pedir la fecha.
-- Al borrar un lote o cambiar su polígono, los archivos PNG de sus mapas quedan en la carpeta compartida, aunque ya no se pueden ver desde la API.
 - En un celular, el mapa ocupa la mitad de abajo de la pantalla y el lote no siempre entra completo. Dibujar un lote en pantalla táctil no está probado.
 - Si la sesión vence mientras se edita un lote, los cambios sin guardar se pierden.
+- Las sesiones y el límite de intentos de inicio de sesión viven en la memoria de la API: se pierden al reiniciarla y valen para una sola instancia.
+
+**Solo en la demo publicada (D33):**
+- La API se duerme a los 15 minutos sin uso. La siguiente visita tarda alrededor de un minuto, y hay que volver a iniciar sesión. Los datos no se pierden.
+- Un análisis nuevo puede demorar horas: GitHub atrasa o saltea las corridas programadas. El 2026-12-26 lanzó solo dos entre las 6:44 y las 14:30. Se puede adelantar a mano desde Actions.
+- GitHub apaga las corridas programadas si el repositorio pasa 60 días sin actividad: hay que volver a activarlas en Actions.
+- El límite de intentos reconoce al visitante por una lista de servidores intermedios. La de Cloudflare es pública; el rango desde donde Render reenvía la página no está documentado y se midió. Si cambia, los visitantes podrían contarse juntos.
