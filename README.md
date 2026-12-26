@@ -8,7 +8,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 
 ## Demo
 
-**[satag.onrender.com](https://satag.onrender.com)**: entrá con `demo@satag.example` y la contraseña `COMPLETAR-CONTRASEÑA`.
+**[satag.onrender.com](https://satag.onrender.com)**: entrá con `demo@satag.example` y la contraseña `demo1234`.
 
 ![Mapa de NDVI de un lote, con sus zonas y su evolución](docs/img/pagina-mapa-ndvi.png)
 
