@@ -31,7 +31,7 @@ Los criterios de las etapas 3 en adelante se refinan al arrancar cada etapa.
 | HU-23 | Superponer NDVI y zonas en el mapa | Alta | M | 8 | Hecha |
 | HU-24 | Gráfico de la serie temporal | Media | S | 8 | Hecha |
 | HU-25 | Informe del lote | Alta | M | 9 | Hecha |
-| HU-26 | Demo desplegada | Media | M | 9 | Pendiente |
+| HU-26 | Demo desplegada | Media | M | 9 | Hecha |
 
 ---
 
@@ -288,6 +288,9 @@ Como asesor, quiero que no se analicen imágenes con el lote casi tapado, para n
 
 ### HU-26 — Demo desplegada
 - CA1: La demo queda accesible con hosting gratuito.
+
+**Cobertura (cerrada 2026-12-28):**
+- CA1: CP-HU26-01, CP-HU26-02 y CP-HU26-03, sobre la demo publicada. El límite de intentos detrás de Render también lo cubre `backend/src/test/java/com/satag/backend/usuario/LimiteEnRenderTests.java` (CI).
 
 ---
 

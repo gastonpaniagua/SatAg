@@ -447,8 +447,8 @@ Formato: **CP-HUxx-nn** · Cubre · Precondiciones · Pasos · Resultado esperad
 - **Cubre:** HU-26 CA1.
 - **Pasos:** elegir un lote, pedir un análisis de fechas nuevas desde el formulario y esperar la corrida programada del worker, sin arrancarla a mano.
 - **Esperado:** el pedido pasa a "Listo" y las imágenes nuevas se pueden ver en el mapa; todo funciona por HTTPS y sin servicios pagos.
-- **Real:** —
-- **Estado:** Pendiente
+- **Real:** Coincide con lo esperado (ejecutado por Claude a pedido de Gaston). Se pidió "Vecino norte (con riego)" del 19 al 26/12/2025 el 2026-12-26 a las 13:32. GitHub lanzó la siguiente corrida programada a las 17:21, 3 h 49 min después. Al revisarlo el 2026-12-28, el pedido estaba en "Listo: 3 imágenes revisadas", y las tres (19, 24 y 26/12/2025) se vieron en el mapa con sus zonas: NDVI medio 0,41, 0,56 y 0,62. Todos los pedidos de la página fueron por HTTPS, con los planes gratuitos de Render, Neon y GitHub Actions.
+- **Estado:** Pasó · **Fecha:** 2026-12-28
 
 ### CP-HU26-02 — Demo dormida
 - **Cubre:** HU-26 CA1, con el servidor apagado por falta de uso.

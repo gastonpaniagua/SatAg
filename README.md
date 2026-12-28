@@ -21,7 +21,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 
 ## Estado actual
 
-🔄 **Etapa 9 en cierre:** desde la página web se dibuja un lote en el mapa, se pide su análisis, se ven el NDVI, las zonas y su evolución, y se saca un informe para imprimir. Falta la última comprobación de la demo.
+✅ **v1 completa:** desde la página web se dibuja un lote en el mapa, se pide su análisis, se ven el NDVI, las zonas y su evolución, y se saca un informe para imprimir.
 
 | Funcionalidad | Estado |
 |---|---|
@@ -38,7 +38,7 @@ Sistema de monitoreo agrícola basado en imágenes satelitales **Sentinel-2**, p
 | Integración del backend con el análisis | Hecha (worker en Python, con cola en PostGIS) |
 | Frontend (React + Leaflet) | Hecha |
 | Informes | Hecha (para imprimir o guardar como PDF) |
-| Demo publicada | En comprobación |
+| Demo publicada | Hecha |
 
 ## Estructura del repositorio
 
