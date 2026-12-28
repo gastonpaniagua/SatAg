@@ -70,6 +70,6 @@ Lo que queda fuera está en la tabla "Para después" del doc 05.
 
 **Solo en la demo publicada (D33):**
 - La API se duerme a los 15 minutos sin uso. La siguiente visita tarda alrededor de un minuto, y hay que volver a iniciar sesión. Los datos no se pierden.
-- Un análisis nuevo puede demorar horas: GitHub atrasa o saltea las corridas programadas. El 2026-12-26 lanzó solo dos entre las 6:44 y las 14:30. Se puede adelantar a mano desde Actions.
+- Un análisis nuevo puede demorar horas: GitHub atrasa o saltea las corridas programadas. Entre el 26 y el 28/12/2026 lanzó una cada 4 a 8 horas, aunque están programadas cada 30 minutos. Se puede adelantar a mano desde Actions.
 - GitHub apaga las corridas programadas si el repositorio pasa 60 días sin actividad: hay que volver a activarlas en Actions.
 - El límite de intentos reconoce al visitante por una lista de servidores intermedios. La de Cloudflare es pública; el rango desde donde Render reenvía la página no está documentado y se midió. Si cambia, los visitantes podrían contarse juntos.
