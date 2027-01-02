@@ -10,6 +10,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
+import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -30,6 +31,13 @@ class ErroresApi extends ResponseEntityExceptionHandler {
 	ProblemDetail falloAlIniciarSesion(InternalAuthenticationServiceException error) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
 				"No se pudo iniciar sesión. Probá de nuevo en un rato.");
+	}
+
+	/** La única cuenta con permisos recortados es la de la demo. */
+	@ExceptionHandler
+	ProblemDetail soloLectura(AuthorizationDeniedException error) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
+				"La demo es de solo lectura. Creá tu cuenta para cargar tus lotes.");
 	}
 
 	/** Agrega qué campo falló y por qué, para que el formulario lo muestre. */

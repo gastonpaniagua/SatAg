@@ -24,12 +24,12 @@ class UsuarioController {
 	@ResponseStatus(HttpStatus.CREATED)
 	UsuarioRespuesta registrar(@Valid @RequestBody RegistroPedido pedido) {
 		Usuario usuario = usuarios.registrar(pedido);
-		return new UsuarioRespuesta(usuario.getId(), usuario.getEmail(), usuario.getNombre());
+		return new UsuarioRespuesta(usuario.getId(), usuario.getEmail(), usuario.getNombre(), false);
 	}
 
 	@GetMapping("/api/sesion")
 	UsuarioRespuesta actual(@AuthenticationPrincipal UsuarioAutenticado usuario) {
-		return new UsuarioRespuesta(usuario.getId(), usuario.getUsername(), usuario.getNombre());
+		return new UsuarioRespuesta(usuario.getId(), usuario.getUsername(), usuario.getNombre(), usuario.isSoloLectura());
 	}
 
 }

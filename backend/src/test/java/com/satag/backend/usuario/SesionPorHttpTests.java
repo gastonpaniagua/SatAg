@@ -20,9 +20,9 @@ import org.springframework.context.annotation.Import;
 
 import com.satag.backend.TestcontainersConfiguration;
 
-/** HU-15 con servidor y cookies reales: lo que MockMvc no muestra (atributos de las cookies, token CSRF y /error). */
+/** HU-15 y HU-27 con servidor y cookies reales: lo que MockMvc no muestra (atributos de las cookies, token CSRF y /error). */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "satag.demo.email=demo@campo.com")
 class SesionPorHttpTests {
 
 	@LocalServerPort
@@ -77,6 +77,29 @@ class SesionPorHttpTests {
 		var conCookieVieja = HttpRequest.newBuilder(URI.create("http://localhost:" + puerto + "/api/sesion"))
 				.header("Cookie", "JSESSIONID=" + sesionAnterior).build();
 		assertThat(HttpClient.newHttpClient().send(conCookieVieja, BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+	}
+
+	@Test
+	void alEntrarEnLaDemoCambianLaSesionYElTokenCsrf() throws Exception {
+		String json = "application/json";
+		quienSoy();
+		for (String email : new String[] { "demo@campo.com", "antes@campo.com" }) {
+			pedir("POST", "/api/usuarios", json, """
+					{"email": "%s", "password": "clave-de-prueba", "nombre": "Ana"}""".formatted(email), true);
+		}
+		pedir("POST", "/api/sesion", "application/x-www-form-urlencoded",
+				"email=antes%40campo.com&password=clave-de-prueba", true);
+		quienSoy();
+		String sesionAnterior = valorDeCookie("JSESSIONID");
+		String tokenAnterior = valorDeCookie("XSRF-TOKEN");
+
+		assertThat(pedir("POST", "/api/sesion/demo", json, "", true).statusCode()).isEqualTo(204);
+
+		assertThat(quienSoy().body()).contains("demo@campo.com");
+		assertThat(valorDeCookie("JSESSIONID")).isNotEqualTo(sesionAnterior);
+		assertThat(valorDeCookie("XSRF-TOKEN")).isNotEqualTo(tokenAnterior);
+		// El token nuevo sirve para el pedido siguiente.
+		assertThat(pedir("DELETE", "/api/sesion", json, "", true).statusCode()).isEqualTo(204);
 	}
 
 	/** Como llega un pedido que pasó por un servidor intermedio, que avisa la IP y el protocolo del visitante. */

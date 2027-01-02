@@ -165,6 +165,13 @@ class RegistroYSesionTests {
 	}
 
 	@Test
+	void sinConfigurarLaDemoNadieEntraSinContrasena() throws Exception {
+		registrar("demo@satag.example", PASSWORD, "Demo");
+
+		mvc.perform(post("/api/sesion/demo").with(csrf())).andExpect(status().isNotFound());
+	}
+
+	@Test
 	void sinTokenCsrfNoSePuedeEntrarNiRegistrarse() throws Exception {
 		mvc.perform(post("/api/sesion").param("email", "ana@campo.com").param("password", PASSWORD))
 				.andExpect(status().isForbidden());

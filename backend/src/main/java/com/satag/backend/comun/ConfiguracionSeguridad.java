@@ -19,13 +19,14 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import com.satag.backend.usuario.DemasiadosIntentosException;
 import com.satag.backend.usuario.LimiteDeIntentos;
+import com.satag.backend.usuario.UsuarioAutenticado;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-/** Sesión con cookie y protección CSRF (D26). Todo requiere iniciar sesión, salvo registrarse y entrar. */
+/** Sesión con cookie y protección CSRF (D26). Todo requiere iniciar sesión, salvo registrarse y entrar. La demo solo lee. */
 @Configuration
 class ConfiguracionSeguridad {
 
@@ -40,8 +41,10 @@ class ConfiguracionSeguridad {
 				.authorizeHttpRequests(rutas -> rutas
 						// Sin esto, un 403 o un 404 se convertiría en 401 al armar la página de error.
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-						.requestMatchers(HttpMethod.POST, "/api/usuarios").permitAll()
-						.anyRequest().authenticated())
+						.requestMatchers(HttpMethod.POST, "/api/usuarios", RUTA_SESION + "/demo").permitAll()
+						.requestMatchers(HttpMethod.GET).authenticated()
+						// Lo que no es una consulta modifica datos: una ruta nueva queda protegida sin tener que acordarse.
+						.anyRequest().hasAuthority(UsuarioAutenticado.ESCRITURA))
 				// El frontend lee la cookie XSRF-TOKEN y la devuelve en el encabezado X-XSRF-TOKEN.
 				.csrf(CsrfConfigurer::spa)
 				.formLogin(login -> login
@@ -64,7 +67,13 @@ class ConfiguracionSeguridad {
 						.logoutRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.DELETE, RUTA_SESION))
 						.logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
 				// Es una API: sin sesión responde 401, no redirige a una página de login.
-				.exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+				.exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+						.accessDeniedHandler((pedido, respuesta, error) -> {
+							// Si ErroresApi no tiene un mensaje para este rechazo (por ejemplo, CSRF), va el 403 de siempre.
+							if (errores.resolveException(pedido, respuesta, null, error) == null) {
+								respuesta.sendError(HttpStatus.FORBIDDEN.value());
+							}
+						}))
 				.requestCache(cache -> cache.disable())
 				.build();
 	}
